@@ -67,6 +67,10 @@ if(MSVC)
     target_compile_options(gta6-custom-radio PRIVATE /W3 /permissive- /utf-8)
 endif()
 
+# Test the packaged binary against the stable runner ABI, independently of game startup.
+add_executable(gta6cr_vise_abi EXCLUDE_FROM_ALL tests/vise_abi_test.cpp)
+target_link_libraries(gta6cr_vise_abi PRIVATE vise::sdk_cpp)
+
 # Optional offline integration harness. Does not load the game or run YouTube tools.
 get_target_property(menu_test_sources gta6-custom-radio SOURCES)
 list(REMOVE_ITEM menu_test_sources src/plugin.cpp)

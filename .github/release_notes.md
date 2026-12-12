@@ -1,6 +1,17 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, your Plex server, or Spotify on it.
 
+### 1.7.1 hotfix — Custom Radio not loading
+
+The 1.7.0 download was built with a development version of the VISE SDK. On stable VISE 0.4.0
+the station and settings could be missing, with no `radio.log` and an `abi_mismatch` in `vise.log`.
+
+**Close the game and run this release's installer → [1] Install / Update.** You can keep
+VISE 0.4.0, your settings and your music. If you use the ZIP, download the new one:
+the installer inside the old ZIP will reinstall 1.7.0.
+
+Builds now use the pinned stable SDK and test the plugin against VISE's 1.1 interface before publishing.
+
 ### New in 1.7.0
 
 **Pause → Custom Radio Settings** is right below Settings. Change the volume, rename your station,
@@ -12,7 +23,7 @@ while paused.
   a track moves it to `removed-music`; move it back to `music` to restore it. Under YouTube Links
   you can add, retry and remove links without deleting cached songs.
 - **Your settings:** sliders and switches save automatically. Restore default resets one setting;
-  Restore all resets just the current tab. The [settings guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.0/SETTINGS.md)
+  Restore all resets just the current tab. The [settings guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.1/SETTINGS.md)
   lists all 51 in-game settings and the 36 options available only in `radio.ini`.
 - **Radio wheel and speakers:** on Custom, use D-pad Up / Down to skip songs. Hold U / O or
   LT / RT (L2 / R2) to seek backward / forward on supported tracks. The controls panel shows your
@@ -35,7 +46,7 @@ The standalone installer fetches the latest release; the ZIP installs its own ve
 **Coming from 1.6.x?** Use the new installer, not an older copy or just the ASI. Older installers
 can miss the new fonts and icons. Updating keeps your settings, bindings, music, links and personal
 theme files. On Frontier, turn off the built-in radio first and leave the integrated host enabled.
-See the [installation guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.0/README.md#install).
+See the [installation guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.1/README.md#install).
 
 <details>
 <summary>Previous releases (1.6.2 and earlier)</summary>

@@ -9,6 +9,11 @@ GTA6 Custom Radio adds a Custom station to the radio wheel. On it you can play y
 while you drive. Custom has its own name on the wheel. By default it uses the game's own
 sound engine, so it sounds like a car radio, and speakers in the world can play it too.
 
+1.7.1 HOTFIX
+------------
+If 1.7.0 didn't load on VISE 0.4.0 (abi_mismatch in vise.log), close the game
+and run Install / Update from this ZIP. Your settings and music are kept.
+
 NEW IN 1.7.0
 ------------
 Open Pause > Custom Radio Settings to change playback, controls and appearance.

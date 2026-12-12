@@ -9,6 +9,9 @@ so it sounds like a car radio, and speakers in the world can play it too.
 
 **[Download the latest release](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/releases/latest)**
 
+**1.7.1 hotfix:** If 1.7.0 didn't load on VISE 0.4.0 (`abi_mismatch` in `vise.log`),
+close the game and run **Install / Update** from the latest release. Your settings and music stay in place.
+
 **New in 1.7.0:** Open **Pause → Custom Radio Settings** to adjust playback, change controls
 or manage your music. [What's new](.github/release_notes.md) · [Settings guide](SETTINGS.md)
 
@@ -686,9 +689,11 @@ a new `VERSION` publishes the ZIP and standalone installer after both the build 
 To build locally, install Visual Studio 2022 with C++ and the Windows SDK, CMake 3.24+
 and current stable Rust with Cargo (x86_64-pc-windows-msvc). CMake builds the native menu
 adapter with the checked-in Cargo.lock. The first build needs access to the Rust dependencies.
+Use the **VISE v0.4.0 SDK** (ABI 1.1), not its development branch. CI pins the release commit
+and checks the staged plugin against the stable host ABI before creating the ZIP.
 
 ```
-git clone https://github.com/letilav0/VISE vise-sdk-src
+git clone --branch v0.4.0 --depth 1 https://github.com/letilav0/VISE vise-sdk-src
 cmake -S . -B build -A x64 -DVISE_ROOT=vise-sdk-src
 cmake --build build --config Release
 ```

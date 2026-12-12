@@ -160,6 +160,32 @@ int wmain(int argc, wchar_t **argv) {
     fs::path root = fs::path(argv[1]) / L"Music folder test \u0416";
     REQUIRE(!fs::exists(root));
     fs::create_directories(root / L"music");
+    {
+        const auto current=root/L"radio.log", previous=root/L"radio.log.1";
+        const auto read=[](const fs::path& p){
+            std::ifstream in(p);std::string s;std::getline(in,s);return s;
+        };
+        FILE* f=start_radio_log(root.wstring());
+        REQUIRE(f && !fs::exists(previous));
+        std::fputs("first",f);std::fclose(f);
+        f=start_radio_log(root.wstring());
+        REQUIRE(f && read(previous)=="first");std::fclose(f);
+        f=start_radio_log(root.wstring());
+        REQUIRE(f && read(previous)=="first");
+        std::fputs("second",f);std::fclose(f);
+        f=start_radio_log(root.wstring());
+        REQUIRE(f && read(previous)=="second");std::fclose(f);
+        REQUIRE(fs::file_size(current)==0);
+        // A busy destination must not cost the log we are trying to preserve.
+        {std::ofstream out(current);out<<"retained";}
+        const auto busy=CreateFileW(previous.c_str(),GENERIC_READ,0,nullptr,OPEN_EXISTING,0,nullptr);
+        REQUIRE(busy!=INVALID_HANDLE_VALUE);
+        f=start_radio_log(root.wstring());
+        CloseHandle(busy);
+        REQUIRE(f);std::fputs("+more",f);std::fclose(f);
+        REQUIRE(read(previous)=="second" && read(current)=="retained+more");
+        std::cout<<"PASS radio log: first run, restart, empty run, replace and locked backup.\n";
+    }
     g_dir = g_data_dir = root.wstring();
     g_state_path = (root / L"state.ini").wstring();
     const std::string hidden = "mode=wheel\r\nsilence_clone=0 ; user override\r\n"

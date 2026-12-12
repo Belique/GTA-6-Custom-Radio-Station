@@ -5,6 +5,8 @@ set "GTA6CR_SCRIPT_PATH=%~f0"
 set "GTA6CR_SCRIPT_DIR=%~dp0"
 set "GTA6CR_ARG1=%~1"
 set "GTA6CR_ARG2=%~2"
+set "GTA6CR_ARG3=%~3"
+set "GTA6CR_ARG4=%~4"
 set "GTA6CR_NONINTERACTIVE=0"
 if /I "%~1"=="/install" set "GTA6CR_NONINTERACTIVE=1"
 if /I "%~1"=="/uninstall" set "GTA6CR_NONINTERACTIVE=1"
@@ -27,12 +29,12 @@ exit /b %GTA6CR_EXIT%
 #__GTA6CR_PS_START__
 
 # GTA6 Custom Radio installer.
-#  - Installs or updates VISE (letilav0/VISE): downloads the latest VISE Runner Bundle and runs VISE's own
+#  - Optionally installs or updates VISE (letilav0/VISE): downloads the latest VISE Runner Bundle and runs VISE's own
 #    installer (Install-VISE.cmd /install), so VISE's files go exactly where VISE puts them.
 #  - Installs or updates GTA6 Custom Radio (kunaiss/GTA-6-Custom-Radio-Station) from the accompanying ZIP or, for the standalone installer, its latest release.
 #    Your settings (radio.ini), YouTube links, music, logo and cache are never overwritten.
 # Usage: double-click for the menu, drag your runner folder onto this file, or
-#        Install-GTA6-Custom-Radio.cmd /install "<runner folder>"  |  /uninstall "<runner folder>"  |  /help
+#        Install-GTA6-Custom-Radio.cmd /install "<runner folder>" [/skipvise]  |  /uninstall "<runner folder>"  |  /help
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times faster without the progress bar
@@ -94,7 +96,7 @@ function Show-Banner {
     Write-Host '  | |_| | | |/ ___ \| (_) | |  _ <  / ___ \| |_| | | |_| |' -ForegroundColor Cyan
     Write-Host '   \____| |_/_/   \_\\___/  |_| \_\/_/   \_\____/___\___/ ' -ForegroundColor Cyan
     Write-Host ''
-    Write-Host '          GTA6 Custom Radio - Installer (mod + VISE)' -ForegroundColor White
+    Write-Host '          GTA6 Custom Radio - Installer (VISE optional)' -ForegroundColor White
     Write-Host $line -ForegroundColor Cyan
     Write-Host "  Mod  : $MOD_PAGE" -ForegroundColor DarkGray
     Write-Host '  VISE : https://github.com/letilav0/VISE' -ForegroundColor DarkGray
@@ -280,16 +282,75 @@ function Wait-RunnerClosed([string]$dir) {
 # ---------------------------------------------------------------------------
 # VISE
 # ---------------------------------------------------------------------------
-function Get-InstalledViseVersion([string]$dir) {
-    $f = Join-Path $dir 'vise-bundle.json'
-    if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { return $null }
-    try { return [string]((Get-Content -LiteralPath $f -Raw | ConvertFrom-Json).version) } catch { return $null }
+function Get-ViseState([string]$dir) {
+    $core = Join-Path $dir 'vise_core.dll'
+    $hasCore = Test-Path -LiteralPath $core -PathType Leaf
+    $hasLoader = Test-Path -LiteralPath (Join-Path $dir 'xinput1_4.dll') -PathType Leaf
+    $file = Join-Path $dir 'vise-bundle.json'
+    $hasFile = Test-Path -LiteralPath $file -PathType Leaf
+    $bundle = $null
+    if ($hasFile) {
+        try { $bundle = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json } catch { }
+    }
+    $version = Get-VersionText $bundle.version
+    if ($version -notmatch '^\d+(\.\d+){1,3}([-+][a-z0-9.-]+)?$') { $version = '' }
+    $managed = $hasCore -and $hasLoader -and [bool]$version
+    # Manual installs may omit the manifest. Recognize these release DLLs for
+    # display only: never treat a matching core as proof VISE owns XInput.
+    if ($hasCore -and !$version) {
+        try {
+            switch ((Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash) {
+                'FFE6CE2996E8A93981E0EB60D647C5E9237B1D4AAB5BF16F00E7591A9FF3D23B' { $version = '0.4.0' }
+                '29E6499C34B76F9687258664CB836A82EF78B334950AB8823CBE37545E88E9EC' { $version = '0.3.1' }
+            }
+        } catch { }
+    }
+    [pscustomobject]@{
+        Present = $hasCore -or $hasLoader -or $hasFile -or (Test-Path -LiteralPath (Join-Path $dir 'vise.ini'))
+        Complete = $hasCore -and $hasLoader
+        Managed = $managed
+        Version = $version
+        Abi = $bundle.abi -as [version]
+    }
 }
 
-function Install-Vise([string]$dir) {
+function Select-ViseMode($state, [switch]$SkipVise) {
+    if (!$state.Complete) {
+        Write-Warn 'No complete VISE install detected. Without a compatible loader the radio will not load.'
+    } elseif (!$state.Version) {
+        Write-Warn 'VISE version unknown. It may not work with this build. Tested with VISE 0.4.0.'
+    } elseif ($state.Version -ne '0.4.0') {
+        Write-Warn "VISE $($state.Version) may not work with this build. Tested with VISE 0.4.0."
+    } else {
+        Write-Info "Detected VISE $($state.Version)."
+    }
+    if ($state.Complete -and $state.Abi -and ($state.Abi.Major -ne 1 -or $state.Abi.Minor -lt 1)) {
+        Write-Warn "VISE ABI $($state.Abi) is incompatible. Custom Radio requires ABI 1.1 or newer within 1.x."
+    }
+    if ($SkipVise) { return 'keep' }
+    if (!$Interactive) { return 'install' }
+    Write-Host '    [1] Install or update VISE and Custom Radio'
+    Write-Host '    [2] Install or update Custom Radio only (leave VISE and its settings alone)'
+    Write-Host '    [0] Cancel'
+    $default = if ($state.Present) { '2' } else { '1' }
+    while ($true) {
+        $choice = Read-PromptLine "  Choose an option [Enter = $default]"
+        if ($null -eq $choice) { return 'cancel' }
+        $choice = $choice.Trim()
+        if (!$choice) { $choice = $default }
+        switch ($choice) {
+            '0' { return 'cancel' }
+            '1' { return 'install' }
+            '2' { return 'keep' }
+            default { Write-Warn 'Please type 1, 2 or 0.' }
+        }
+    }
+}
+
+function Install-Vise([string]$dir, $state) {
     Write-Host ''
     Write-Host '  VISE (script extender the mod runs on)' -ForegroundColor White
-    $have = Get-InstalledViseVersion $dir
+    $have = if ($state.Managed) { $state.Version }
     try { $rel = Get-LatestRelease $VISE_REPO } catch {
         Write-Err "Couldn't reach GitHub to check VISE: $($_.Exception.Message)"
         if ($have) { Write-Warn "Keeping your VISE $have."; return $true }
@@ -394,7 +455,7 @@ function Get-RadioLayout([string]$dir) {
     [pscustomobject]@{ Bin=$dir; Integrated=$integrated; Incomplete=$incomplete; Target=$target; Data=$data }
 }
 
-function Test-RadioLayout($layout, [switch]$Uninstall) {
+function Test-RadioLayout($layout, [switch]$Uninstall, [switch]$KeepVise) {
     $bin = $layout.Bin
     if ($layout.Incomplete) {
         Write-Err 'Incomplete or misselected Frontier installation. Select the runner folder, not script-host. If bin\script-host\profiles or bin\script-host\gta6-custom-radio is missing, repair Frontier first. No files changed.'
@@ -416,8 +477,8 @@ function Test-RadioLayout($layout, [switch]$Uninstall) {
             }
         }
         Write-Info 'Using the integrated host and its radio profile. Leave the built-in radio off.'
-    } elseif ((Test-Path -LiteralPath (Join-Path $bin 'xinput1_4.dll')) -and
-        (!(Test-Path -LiteralPath (Join-Path $bin 'vise_core.dll')) -or !(Get-InstalledViseVersion $bin))) {
+    } elseif (!$KeepVise -and (Test-Path -LiteralPath (Join-Path $bin 'xinput1_4.dll')) -and
+        !(Get-ViseState $bin).Managed) {
         Write-Warn 'This runner already has an XInput loader (possibly Weather Fix). VISE would replace it.'
         if ((Test-Path -LiteralPath (Join-Path $bin 'xinput1_4.dll.pre-vise.bak')) -or
             !(Read-YesNo '  Let VISE back up and replace the current loader?' $false)) {
@@ -560,7 +621,7 @@ function Install-Mod([string]$dir, [string]$profilePath) {
     return $true
 }
 
-function Invoke-Install([string]$preselected) {
+function Invoke-Install([string]$preselected, [switch]$SkipVise) {
     Show-Banner
     $dir = $null
     if ($preselected) { $dir = Resolve-RunnerDir $preselected } else { $dir = Select-RunnerFolder }
@@ -570,13 +631,22 @@ function Invoke-Install([string]$preselected) {
     Write-Host "  Installing into: $dir" -ForegroundColor White
     if (-not (Wait-RunnerClosed $dir)) { return 3 }
     $layout = Get-RadioLayout $dir
-    if (!(Test-RadioLayout $layout)) { return 1 }
-    if (!$layout.Integrated) {
-        if (-not (Install-Vise $dir)) { Write-Err 'VISE is needed for the mod.'; return 1 }
+    $mode = 'integrated'
+    if (!$layout.Integrated -and !$layout.Incomplete) {
+        $state = Get-ViseState $dir
+        $mode = Select-ViseMode $state -SkipVise:$SkipVise
+        if ($mode -eq 'cancel') { Write-Info 'Cancelled. No files changed.'; return 1 }
+    }
+    if (!(Test-RadioLayout $layout -KeepVise:($mode -eq 'keep'))) { return 1 }
+    if ($mode -eq 'keep') {
+        Write-Info 'Radio only. VISE, its settings and input plugins will stay unchanged.'
+        Write-Info 'For the radio HUD, check that enable_overlay = true in vise.ini.'
+    } elseif ($mode -eq 'install') {
+        if (-not (Install-Vise $dir $state)) { Write-Err 'VISE is needed for the mod.'; return 1 }
         Set-ViseOverlay $dir
     }
     if (-not (Install-Mod $layout.Target $layout.Data)) { return 1 }
-    Set-LarpMnk $layout.Target
+    if ($mode -eq 'install') { Set-LarpMnk $layout.Target }
     $data = $layout.Data
     Write-Host ''
     Write-Host '  ------------------------------------------------------------------' -ForegroundColor DarkGray
@@ -585,7 +655,11 @@ function Invoke-Install([string]$preselected) {
     Write-Host '  Next:' -ForegroundColor White
     Write-Host "    1. Put your music (MP3, FLAC, WAV, OGG, MP4, M4A) in:  $data\music" -ForegroundColor Gray
     Write-Host "    2. Optional: YouTube / YouTube Music links in $data\youtube.txt" -ForegroundColor Gray
-    Write-Host '    3. Start the game, get in a car and pick Custom on the radio wheel.' -ForegroundColor Gray
+    if ($mode -eq 'keep' -and !$state.Complete) {
+        Write-Warn 'Install a compatible VISE runtime before starting the game.'
+    } else {
+        Write-Host '    3. Start the game, get in a car and pick Custom on the radio wheel.' -ForegroundColor Gray
+    }
     Write-Host "    Settings: $data\radio.ini   Help: $data\README.txt" -ForegroundColor Gray
     Write-Host ''
     if ($Interactive -and (Read-YesNo '  Open your music folder now?' $true)) {
@@ -638,7 +712,8 @@ function Show-Usage {
     Write-Host 'GTA6 Custom Radio installer'
     Write-Host '  Install-GTA6-Custom-Radio.cmd                          menu'
     Write-Host '  Install-GTA6-Custom-Radio.cmd "<runner folder>"        install / update into that folder'
-    Write-Host '  Install-GTA6-Custom-Radio.cmd /install "<runner folder>"    same, without questions'
+    Write-Host '  Install-GTA6-Custom-Radio.cmd /install "<runner folder>"    install/update the mod and VISE without questions'
+    Write-Host '  Install-GTA6-Custom-Radio.cmd /install "<runner folder>" /skipvise    radio only, leave VISE unchanged'
     Write-Host '  Install-GTA6-Custom-Radio.cmd /uninstall "<runner folder>"  remove the mod (keeps your music and settings)'
     Write-Host 'Exit codes: 0 = OK, 1 = error, 3 = the game is running, 4 = nothing to uninstall'
 }
@@ -650,13 +725,21 @@ $arg1 = if ($env:GTA6CR_ARG1) { $env:GTA6CR_ARG1.Trim() } else { '' }
 $arg2 = if ($env:GTA6CR_ARG2) { $env:GTA6CR_ARG2.Trim() } else { '' }
 
 try {
+    $arg3 = $env:GTA6CR_ARG3
+    if ($env:GTA6CR_ARG4 -or ($arg3 -and ($arg1 -notmatch '^(/|--?)install$' -or $arg3 -ne '/skipvise'))) {
+        Show-Usage; exit 1
+    }
     if ($arg1 -ne '') {
         switch -Regex ($arg1.ToLowerInvariant()) {
-            '^(/|--?)install$'   { if ($arg2 -eq '') { Show-Usage; exit 1 }; exit (Invoke-Install $arg2) }
+            '^(/|--?)install$' {
+                if (!$arg2 -or $arg2.StartsWith('/')) { Show-Usage; exit 1 }
+                $Interactive = $false
+                exit (Invoke-Install $arg2 -SkipVise:($arg3 -eq '/skipvise'))
+            }
             '^(/|--?)uninstall$' { if ($arg2 -eq '') { Show-Usage; exit 1 }; exit (Invoke-Uninstall $arg2) }
             '^(/\?|/help|--?help|-h)$' { Show-Usage; exit 0 }
             default {
-                if ($arg1.StartsWith('/') -or $arg1.StartsWith('-')) { Show-Usage; exit 1 }
+                if ($arg2 -or $arg1.StartsWith('/') -or $arg1.StartsWith('-')) { Show-Usage; exit 1 }
                 [void](Invoke-Install $arg1)   # a folder or .exe dropped onto the installer
                 Wait-ForEnter
                 exit 0
@@ -668,7 +751,7 @@ try {
         Show-Banner
         Write-Host '  What would you like to do?' -ForegroundColor White
         Write-Host ''
-        Write-Host '    [1] Install / Update GTA6 Custom Radio   (also installs / updates VISE)' -ForegroundColor Green
+        Write-Host '    [1] Install / Update GTA6 Custom Radio   (choose whether to update VISE)' -ForegroundColor Green
         Write-Host '    [2] Uninstall GTA6 Custom Radio          (keeps your music, settings and VISE)' -ForegroundColor Yellow
         Write-Host '    [3] Open GTA6 Custom Radio on GitHub     (README, releases)' -ForegroundColor Cyan
         Write-Host '    [4] Report a problem                     (GitHub issues)' -ForegroundColor Cyan

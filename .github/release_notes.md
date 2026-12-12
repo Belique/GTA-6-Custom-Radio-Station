@@ -1,6 +1,30 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, your Plex server, or Spotify on it.
 
+### 1.7.2 — VISE compatibility, radio HUD and installer fixes
+
+**Choose whether to update VISE.** On standalone runners, close the game and select **[1] Install / Update**. After you pick the runner folder, setup asks what to install:
+
+- **[1] VISE and Custom Radio** checks for the latest VISE release. Choose this for a fresh setup.
+- **[2] Custom Radio only** leaves your VISE version, settings and input plugins alone. For command-line installs, add `/skipvise`.
+- **Enter** keeps VISE if setup finds any of its files. If setup warns that VISE is incomplete, don't rely on Enter. Install a compatible loader first. The radio was tested with **VISE 0.4.0**.
+
+On Frontier, leave the integrated host enabled and turn off the built-in radio before installing this one. There's no second VISE prompt.
+
+**Pause menu and radio display**
+
+- Custom Radio Settings can share the pause menu input handler with VISE 0.4.0. If another provider owns the settings screen, use the button at the lower left while paused.
+- Now Playing and the controls legend keep their usual size and lower-left position when there's room. They move up to clear the map and vehicle panel when needed.
+- The wheel display can switch to a separate window if VISE stops drawing it. If the display disappears, save the `radio HUD:` lines from `radio.log`. The mod now also keeps the previous non-empty session as `radio.log.1`.
+- YouTube Links now explains that videos and playlists must be **public or unlisted**, not private.
+
+**Updating:** Extract the whole ZIP outside your runner folder and run its installer, or use the standalone installer for the latest public release. Updates keep your settings, music and links. The new [installation guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.2/README.md#install-or-update) and the ZIP's `README.txt` cover both options.
+
+The build now checks pause-menu compatibility against the pinned VISE 0.4.0 source. This doesn't test future VISE versions. Audio cuts, crackling and Linux/Proton compatibility remain under investigation.
+
+<details>
+<summary>Previous releases (1.7.1 and 1.7.0)</summary>
+
 ### 1.7.1 hotfix — Custom Radio not loading
 
 The 1.7.0 download was built with a development version of the VISE SDK. On stable VISE 0.4.0
@@ -47,6 +71,8 @@ The standalone installer fetches the latest release; the ZIP installs its own ve
 can miss the new fonts and icons. Updating keeps your settings, bindings, music, links and personal
 theme files. On Frontier, turn off the built-in radio first and leave the integrated host enabled.
 See the [installation guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.1/README.md#install).
+
+</details>
 
 <details>
 <summary>Previous releases (1.6.2 and earlier)</summary>
@@ -118,10 +144,6 @@ instead, also while you play.
   Close the game, double-click it and pick your runner folder: it installs or updates VISE to its latest
   version (with VISE's own installer) and installs or updates this mod. Your `radio.ini`, YouTube links,
   music, logo and cache are kept. Run it again any time to update both.
-
-- **ViceMods 6 users:** the README now says where your music and YouTube links go. ViceMods keeps the mod in
-  `<GTA VI folder>\vicemods\plugins\vicemods\vise-menu\vise\plugins\gta6-custom-radio\`: put your songs in its
-  `music` folder and your links in its `youtube.txt`.
 
 **Updating from 1.5.0:** replace `gta6-custom-radio.asi`, or run the installer.
 

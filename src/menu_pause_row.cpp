@@ -9,6 +9,7 @@
 #include <atomic>
 #include <vector>
 #include "menu_shared_pause.hpp"
+#include "menu_vise_route.hpp"
 
 namespace fm::pause_row {
 namespace {
@@ -33,7 +34,7 @@ extern "C" {
 std::atomic<LogFn> report{};
 std::array<void*,5> callbacks{};
 unsigned count=0;
-bool ready=false, shared=false;
+bool ready=false, shared=false, via_vise=false;
 SharedPause companion;
 }
 // Native UI commands can arrive after the key was released. Default to
@@ -55,6 +56,12 @@ extern "C" bool cr_editor_released(){
 }
 extern "C" void cr_log(const char* text){
     if(auto fn=report.load())fn("native radio: %s",text);
+}
+extern "C" uintptr_t cr_vise_route(const unsigned char* entry) noexcept {
+    const auto route=vise_route::resolve(entry);
+    if(!route)cr_log("unrecognized pause input handler; keeping the existing provider");
+    via_vise=route!=0;
+    return route;
 }
 // Only the prevalidated native Settings callbacks are registered.
 // Defer activation until all of them and the sidebar are ready.
@@ -80,6 +87,7 @@ bool publish(const menu::NativePane& model){
 void shutdown(){
     ready=false;
     shared=false;
+    via_vise=false;
     companion.stop();
     radio_menu_dictionary(false);
     cr_shutdown();
@@ -110,14 +118,21 @@ void install(LogFn log,const menu::Actions& actions){
     }
     for(unsigned i=0;ok && i<count;++i)ok=MH_QueueEnableHook(callbacks[i])==MH_OK;
     if(!ok || MH_ApplyQueued()!=MH_OK){
+        const bool use_panel=via_vise;
         cr_log("game UI check or registration failed; original Settings unchanged");
-        shutdown();return;
+        shutdown();
+        if(use_panel){
+            shared=true;
+            log("native radio: VISE sharing unavailable; using the pause-only compatibility panel.");
+        }
+        return;
     }
     if(dictionary){
         radio_menu_dictionary(true);
         log("native radio: preserving runner text lookup; using shared radio dictionary");
     }
     ready=true;
+    if(via_vise)log("native radio: sharing pause commands with VISE (verified UI handler)");
     log("native radio: registered pause and Settings callbacks, %zu rows",model.items().size());
 }
 bool active(){return shared ? companion.open : ready && cr_active();}

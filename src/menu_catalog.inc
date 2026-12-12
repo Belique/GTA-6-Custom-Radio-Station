@@ -42,7 +42,7 @@
 {"now_playing","Now Playing","Wheel & appearance","1","choice","0|1|2",0,0,false,Tier::regular,"Choose when to show the song title and artist.","On radio changes: When you turn on the radio, switch stations or sources, or skip a song.\nEvery song: Also when a new song starts on Custom Radio."},
 {"now_playing_seconds","Now playing duration (seconds)","Wheel & appearance","4","float","",0.5,10,false,Tier::advanced,"Set how long Now Playing stays on screen before fading.","Only applies when Now Playing is on."},
 {"now_playing_x","Now playing left edge","Wheel & appearance","0.0165","float","",0,1,false,Tier::ini,"Position of the card's left edge as a fraction of the screen width."},
-{"now_playing_y","Now playing bottom edge","Wheel & appearance","0.695","float","",0,1,false,Tier::ini,"Position of the card's bottom edge as a fraction of screen height."},
+{"now_playing_y","Now playing bottom edge","Wheel & appearance","0.695","float","",0,1,false,Tier::ini,"Preferred bottom edge as a fraction of screen height.","Moves up to clear the controls or a detected HUD panel."},
 {"bar_x","Wheel bar: horizontal position","Wheel & appearance","0.4350","float","",0,1,false,Tier::ini,"Horizontal start of the wheel progress bar, relative to screen width."},
 {"bar_y","Wheel bar: vertical position","Wheel & appearance","0.2850","float","",0,1,false,Tier::ini,"Vertical position of the wheel progress bar, relative to screen height."},
 {"bar_width","Bar width","Wheel & appearance","0.1220","float","",0,1,false,Tier::ini,"Width of the wheel progress bar as a fraction of screen width."},

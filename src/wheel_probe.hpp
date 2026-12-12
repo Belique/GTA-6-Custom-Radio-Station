@@ -21,6 +21,8 @@ uint8_t* find_game_base();
 // Quick-select is shared by multiple menus. Visibility alone never identifies
 // the radio. A missing or unrecognized HUD is not a close notification.
 enum class WheelHud : uint8_t { unknown, hidden, shown };
+// Reuse the guarded component lookup; missing entries return unknown.
+WheelHud hud_component(uint32_t component);
 WheelHud quick_select_hud();
 bool pause_hud_visible();
 

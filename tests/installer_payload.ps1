@@ -15,7 +15,7 @@ try {
     $ast = [System.Management.Automation.Language.Parser]::ParseInput(
         $code.Substring($pos + $marker.Length), [ref]$tokens, [ref]$errors)
     if ($errors) { throw $errors[0] }
-    foreach ($name in 'Copy-ModFiles','Get-InstalledModVersion','Get-VersionText','New-WorkDir','Find-ModPayload','Get-RadioLayout','Test-RadioLayout','Install-Mod','Get-InstalledViseVersion','Set-LarpMnk',
+    foreach ($name in 'Copy-ModFiles','Get-InstalledModVersion','Get-VersionText','New-WorkDir','Find-ModPayload','Get-RadioLayout','Test-RadioLayout','Install-Mod','Get-ViseState','Select-ViseMode','Set-LarpMnk',
             'Invoke-Install','Invoke-Uninstall','Resolve-RunnerDir','Get-RunnerExesInDir') {
         $fn = $ast.Find({ param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -184,6 +184,89 @@ try {
     function Wait-RunnerClosed($dir) { return $true }
     function Install-Vise($dir) { throw 'Attempted a second VISE install' }
     function Set-ViseOverlay($dir) { throw 'Unexpected VISE configuration change' }
+    # A radio-only update must not call the VISE installer, configure the overlay,
+    # change input plugins or replace a different loader. Test the real copy path.
+    & {
+        $bin = Join-Path $root 'keep VISE'
+        $profileDir = "$bin\plugins\$DATA_NAME"
+        New-Item -ItemType Directory -Path "$profileDir\music" -Force | Out-Null
+        $preserve = @('larp.exe','xinput1_4.dll','vise_core.dll','plugins\vise-mnk.asi',
+            '.vise-install-manifest.json',"plugins\$DATA_NAME\radio.ini","plugins\$DATA_NAME\music\test.mp3")
+        foreach ($file in $preserve) { Set-Content -LiteralPath "$bin\$file" -Value "mine: $file" }
+        Set-Content "$bin\vise.ini" 'enable_overlay = false'
+        Set-Content "$bin\vise-bundle.json" '{"version":"0.3.1","abi":"1.1"}'
+        $Interactive = $true
+        $answers = New-Object System.Collections.Queue
+        $warnings = New-Object System.Collections.ArrayList
+        function Read-PromptLine($prompt) { return $answers.Dequeue() }
+        function Write-Warn($message) { [void]$warnings.Add($message) }
+        function Set-LarpMnk($dir) { throw 'Unexpected input configuration change' }
+        function Get-LatestRelease { throw 'Unexpected release lookup' }
+        $answers.Enqueue('x')
+        $answers.Enqueue('0')
+        if ((Invoke-Install $bin) -eq 0 -or (Test-Path "$bin\plugins\$DATA_NAME.asi")) { throw 'Cancel wrote files' }
+        $answers.Enqueue($null)
+        if ((Invoke-Install $bin) -eq 0) { throw 'Accepted closed input' }
+        $answers.Enqueue('')
+        $warnings.Clear()
+        if ((Invoke-Install $bin) -ne 0 -or !($warnings -like '*0.3.1*may not work*') -or
+            !(Test-Path "$bin\plugins\$DATA_NAME.asi")) { throw 'Default did not preserve and warn about older VISE' }
+        foreach ($file in $preserve) {
+            if ((Get-Content -LiteralPath "$bin\$file") -ne "mine: $file") { throw "Changed $file" }
+        }
+        if ((Get-Content "$bin\vise.ini") -ne 'enable_overlay = false' -or
+            (Get-Content "$bin\vise-bundle.json") -ne '{"version":"0.3.1","abi":"1.1"}') { throw 'Changed VISE settings' }
+        Set-Content "$bin\vise-bundle.json" '{broken'
+        $answers.Enqueue('2')
+        $warnings.Clear()
+        if ((Invoke-Install $bin) -ne 0 -or !($warnings -like '*unknown*')) { throw 'Unknown version not handled' }
+        $Interactive = $false
+        Set-Content "$bin\vise-bundle.json" '{"version":"0.2.0","abi":"1.0"}'
+        $warnings.Clear()
+        if ((Invoke-Install $bin -SkipVise) -ne 0 -or !($warnings -like '*ABI 1.0*')) { throw 'Missing ABI warning' }
+        $clean = Join-Path $root 'no VISE'
+        New-Item -ItemType Directory -Path $clean | Out-Null
+        Set-Content "$clean\larp.exe" 'fixture'
+        $warnings.Clear()
+        if ((Invoke-Install $clean -SkipVise) -ne 0 -or !($warnings -like '*will not load*') -or
+            (Test-Path "$clean\vise.ini") -or !(Test-Path "$clean\plugins\$DATA_NAME.asi")) { throw 'Radio-only staging failed' }
+        Set-Content "$clean\vise-bundle.json" '{"version":"0.4.0","abi":"1.1"}'
+        if ((Get-ViseState $clean).Complete) { throw 'Stale metadata counted as runtime' }
+        Set-Content "$clean\xinput1_4.dll" 'different loader'
+        if ((Invoke-Install $clean -SkipVise) -ne 0 -or (Get-Content "$clean\xinput1_4.dll") -ne 'different loader') {
+            throw 'Radio-only update should leave other loaders alone'
+        }
+        # Also cover the actual CMD -> Windows PowerShell flag hand-off. The
+        # unrelated loader blocks a full install even if /skipvise regresses.
+        $installer = Join-Path $package 'Install-GTA6-Custom-Radio.cmd'
+        Set-Content "$clean\plugins\$DATA_NAME.asi" 'before update'
+        & $installer /install $clean /skipvis | Out-Null
+        if ($LASTEXITCODE -ne 1 -or (Get-Content "$clean\plugins\$DATA_NAME.asi") -ne 'before update') {
+            throw 'Misspelled install flag accepted'
+        }
+        & $installer /install $clean /skipvise | Out-Null
+        if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$clean\plugins\$DATA_NAME.asi").Hash -ne
+            (Get-FileHash "$package\plugins\$DATA_NAME.asi").Hash -or (Get-Content "$clean\xinput1_4.dll") -ne 'different loader' -or
+            (Test-Path "$clean\vise.ini")) { throw 'Packaged /skipvise failed' }
+        Write-Output 'PASS packaged CMD: /skipvise updates just the radio; invalid option rejected'
+        $steps = New-Object System.Collections.ArrayList
+        function Install-Vise($dir) { [void]$steps.Add('install'); return $true }
+        function Set-ViseOverlay($dir) { [void]$steps.Add('overlay') }
+        function Set-LarpMnk($dir) { [void]$steps.Add('input') }
+        $Interactive = $true
+        $answers.Enqueue('1')
+        if ((Invoke-Install $bin) -ne 0) { throw 'Explicit VISE update failed' }
+        $fresh = Join-Path $root 'fresh'
+        New-Item -ItemType Directory -Path $fresh | Out-Null
+        Set-Content "$fresh\larp.exe" 'fixture'
+        $answers.Enqueue('')
+        if ((Invoke-Install $fresh) -ne 0) { throw 'Fresh default failed' }
+        $Interactive = $false
+        if ((Invoke-Install $bin) -ne 0 -or ($steps -join ',') -ne 'install,overlay,input,install,overlay,input,install,overlay,input') {
+            throw 'Existing unattended or full install path changed'
+        }
+        Write-Output 'PASS VISE choice: keep, cancel, missing/unknown/incompatible versions, full and unattended installs'
+    }
     foreach ($case in 'profiles-only','data-only','empty','wrong-type','no-host','local-build') {
         $top = Join-Path $root $case
         $partial = Join-Path $top 'bin'
@@ -202,7 +285,8 @@ try {
         }
         $partialLayout = Get-RadioLayout $partial
         if (!$partialLayout.Incomplete -or (Test-RadioLayout $partialLayout)) { throw "Accepted $case" }
-        if ((Invoke-Install $top) -ne 1 -or (Invoke-Uninstall "$partial\larp.exe") -ne 1) {
+        if ((Invoke-Install $top) -ne 1 -or (Invoke-Install $top -SkipVise) -ne 1 -or
+            (Invoke-Uninstall "$partial\larp.exe") -ne 1) {
             throw "Expected a refusal for $case"
         }
         if ((Get-Content "$partial\plugins\$DATA_NAME.asi") -ne 'keep' -or
@@ -217,13 +301,15 @@ try {
     $bin = Join-Path $root 'Frontier\bin'
     $shared = Join-Path $bin "script-host\$DATA_NAME"
     New-Item -ItemType Directory -Path "$bin\script-host\profiles","$shared\music" -Force | Out-Null
+    Set-Content "$bin\larp.exe" 'fixture'
     Set-Content "$shared\radio.ini" 'volume=62'
     Set-Content "$shared\music\song.mp3" 'untouched'
     Set-Content "$root\Frontier\BUILD.txt" 'larp-frontier release fixture'
     $layout = Get-RadioLayout $bin
     if ($layout.Incomplete -or !$layout.Integrated -or (Test-RadioLayout $layout)) { throw 'Bundled radio not detected' }
+    if ((Invoke-Install $bin -SkipVise) -ne 1) { throw 'Radio only bypassed integrated host checks' }
     Set-Content "$root\Frontier\mods.ini" 'radio.custom = 0'
-    if (!(Test-RadioLayout $layout) -or !(Install-Mod $layout.Target $layout.Data)) { throw 'Integrated install rejected' }
+    if ((Invoke-Install $bin -SkipVise) -ne 0 -or (Invoke-Install $bin) -ne 0) { throw 'Integrated install rejected' }
     if (!(Test-Path "$bin\script-host\plugins\$DATA_NAME.asi") -or (Test-Path "$bin\plugins") -or
         (Test-Path "$bin\script-host\plugins\$DATA_NAME\radio.ini") -or
         (Get-Content "$shared\radio.ini") -ne 'volume=62' -or (Get-Content "$shared\music\song.mp3") -ne 'untouched') {
@@ -232,7 +318,7 @@ try {
     Assert-Fallback "$bin\script-host\plugins\$DATA_NAME"
     Assert-Theme "$bin\script-host\plugins\$DATA_NAME"
     Set-Content "$bin\vise_core.dll" 'another host'
-    if (Test-RadioLayout $layout) { throw 'Second host not detected' }
+    if ((Test-RadioLayout $layout) -or (Invoke-Install $bin -SkipVise) -ne 1) { throw 'Second host not detected' }
     if (Test-RadioLayout (Get-RadioLayout "$bin\script-host\plugins")) { throw 'Accepted a host subfolder as a runner' }
     if ((Invoke-Uninstall $bin) -ne 0 -or (Test-Path "$bin\script-host\plugins\$DATA_NAME.asi") -or
         (Get-Content "$shared\radio.ini") -ne 'volume=62' -or (Get-Content "$shared\music\song.mp3") -ne 'untouched') {

@@ -175,7 +175,7 @@ void NativePane::refresh(){
         bool modified=false;
         if(t==sources_tab){
             add(t,"Library","files.open","Local Files","Browse your songs, open the music folder or remove a song from your library.",NativeRow::action,0,1,true);
-            add(t,"Library","links.open","YouTube Links","Add or remove YouTube and YouTube Music links, or retry a link that failed.",NativeRow::action,0,1,true);
+            add(t,"Library","links.open","YouTube Links","Add or remove YouTube and YouTube Music links, or retry a failed link.\n\n"+youtube_access,NativeRow::action,0,1,true);
         }
         for(const auto f:pages[t]){
             auto p=placement(*f);
@@ -365,12 +365,12 @@ void NativePane::context_rows(){
     auto& lib=youtube?links:files;
     const std::string title=youtube?"YouTube links":"Local files";
     if(page==Page::library){
-        if(youtube)action(title,"links.add","Add copied link","Copy a YouTube video or playlist link, then select this option to add it.");
+        if(youtube)action(title,"links.add","Add copied link","Copy a YouTube video or playlist link, then select this option to add it.\n\n"+youtube_access);
         else action(title,"files.folder","Open music folder","Add songs to this folder, then refresh the list.");
         action(title,"refresh","Refresh list",youtube?"Check for new or removed links.":"Check for new or removed songs.");
         const int total=int(lib.items.size());
         const int start=lib.index/library_window*library_window;
-        if(!total)action(title,"empty",youtube?"No links yet":"No music found",youtube?"Copy a video or playlist link, then choose Add copied link.":"Open the music folder to add songs, then refresh the list.",false);
+        if(!total)action(title,"empty",youtube?"No links yet":"No music found",youtube?"Copy a video or playlist link, then choose Add copied link.\n\n"+youtube_access:"Open the music folder to add songs, then refresh the list.",false);
         if(start)action(title,"prev",youtube?"Previous links":"Previous songs","Go back to the previous part of the list.");
         for(int i=start;i<std::min(total,start+library_window);++i){
             const auto& [key,name]=lib.items[i];
@@ -384,7 +384,7 @@ void NativePane::context_rows(){
     const auto& [key,name]=lib.items[lib.index];
     auto info=name.empty() || name==key ? key : name+"\n"+key;
     if(youtube && page!=Page::remove){
-        if(status=="Failed")info+="\n\nCould not play this link. Check that it is public, then try again.";
+        if(status=="Failed")info+="\n\nCould not play this link.\n\n"+youtube_access;
         else if(status=="No free slot")info+="\n\nSource limit reached. Remove an unused source and restart the game.";
         else if(!status.empty())info+=status=="Ready"?"\n\nReady to play.":"\n\nChecking link...";
     }

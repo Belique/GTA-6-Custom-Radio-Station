@@ -37,9 +37,6 @@ can miss the new fonts and icons. Updating keeps your settings, bindings, music,
 theme files. On Frontier, turn off the built-in radio first and leave the integrated host enabled.
 See the [installation guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.0/README.md#install).
 
-Thanks to [Switchbladd](https://github.com/Switchbladd) for #26, #27, #28 and #29.
-[Full changes since 1.6.2](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/compare/v1.6.2...v1.7.0)
-
 <details>
 <summary>Previous releases (1.6.2 and earlier)</summary>
 

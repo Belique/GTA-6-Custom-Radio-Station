@@ -84,7 +84,6 @@ jobs:
           Set-Content dist/GTA6-Custom-Radio/SOURCE.txt "https://github.com/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
           Copy-Item VERSION dist/GTA6-Custom-Radio/
           Copy-Item installer/Install-GTA6-Custom-Radio.cmd dist/GTA6-Custom-Radio/
-          Copy-Item installer/Install-GTA6-Custom-Radio.cmd dist/
           Compress-Archive -Path dist/GTA6-Custom-Radio -DestinationPath dist/GTA6-Custom-Radio.zip
           ./tests/installer_payload.ps1 dist/GTA6-Custom-Radio.zip
           Get-ChildItem -Recurse dist | ForEach-Object FullName
@@ -94,26 +93,6 @@ jobs:
           name: GTA6-Custom-Radio
           path: dist/GTA6-Custom-Radio.zip
           if-no-files-found: error
-
-      - name: Publish release (once per VERSION, from main)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
-        run: |
-          VER="v$(tr -d ' \r\n' < VERSION)"
-          if gh release view "$VER" >/dev/null 2>&1; then
-            # "[republish]" in the commit message replaces the release (and its tag) of the same version.
-            if [[ "$COMMIT_MSG" == *"[republish]"* ]]; then
-              gh release delete "$VER" --cleanup-tag --yes
-            else
-              echo "Release $VER already exists; bump VERSION (or commit with [republish]) to publish."
-              exit 0
-            fi
-          fi
-          gh release create "$VER" dist/GTA6-Custom-Radio.zip dist/Install-GTA6-Custom-Radio.cmd --target "$GITHUB_SHA" \
-            --title "GTA6 Custom Radio $VER" --notes-file .github/release_notes.md
 
       # Test builds from dev: plugin saved to the test-build branch (fetchable with git).
       - name: Publish test build (dev only)
@@ -188,3 +167,35 @@ jobs:
           if (-not (Test-Path (Join-Path $bin 'vise_core.dll'))) { throw 'uninstall removed VISE' }
           Write-Host 'installer test passed'
 
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: installer-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: GTA6-Custom-Radio
+          path: dist
+
+      # Publish the exact ZIP and installer that passed both Windows jobs.
+      - name: Publish release (once per VERSION, from main)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          VER="v$(tr -d ' \r\n' < VERSION)"
+          if gh release view "$VER" >/dev/null 2>&1; then
+            # "[republish]" in the commit message replaces the release (and its tag) of the same version.
+            if [[ "$COMMIT_MSG" == *"[republish]"* ]]; then
+              gh release delete "$VER" --cleanup-tag --yes
+            else
+              echo "Release $VER already exists; bump VERSION (or commit with [republish]) to publish."
+              exit 0
+            fi
+          fi
+          unzip -p dist/GTA6-Custom-Radio.zip GTA6-Custom-Radio/Install-GTA6-Custom-Radio.cmd > dist/Install-GTA6-Custom-Radio.cmd
+          test -s dist/Install-GTA6-Custom-Radio.cmd
+          gh release create "$VER" dist/GTA6-Custom-Radio.zip dist/Install-GTA6-Custom-Radio.cmd --target "$GITHUB_SHA" \
+            --title "GTA6 Custom Radio $VER" --notes-file .github/release_notes.md

@@ -1,6 +1,48 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, your Plex server, or Spotify on it.
 
+### New in 1.7.0
+
+**Pause → Custom Radio Settings** is right below Settings. Change the volume, rename your station,
+rebind a control or manage your music without leaving the game. Back takes you to the same pause
+menu entry. If your runner already uses the settings screen, look for the button at the lower left
+while paused.
+
+- **Your library:** open Sources → Local Files to browse songs or open the music folder. Removing
+  a track moves it to `removed-music`; move it back to `music` to restore it. Under YouTube Links
+  you can add, retry and remove links without deleting cached songs.
+- **Your settings:** sliders and switches save automatically. Restore default resets one setting;
+  Restore all resets just the current tab. The [settings guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.0/SETTINGS.md)
+  lists all 51 in-game settings and the 36 options available only in `radio.ini`.
+- **Radio wheel and speakers:** on Custom, use D-pad Up / Down to skip songs. Hold U / O or
+  LT / RT (L2 / R2) to seek backward / forward on supported tracks. The controls panel shows your
+  bindings. The new HUD includes Cyrillic fonts and keyboard, mouse, Xbox and PlayStation icons.
+- **Volume and Spotify:** Custom and the game's stations remember their own volume after a restart.
+  On a normal exit or when you switch sources, the mod restores the Spotify mixer levels it changed,
+  without undoing later manual changes. Loading a save alone no longer starts Spotify.
+- **Playback:** Custom remembers the right playlist even if two have the same name. Adding or
+  removing music no longer reshuffles the remaining queue. Equivalent YouTube links count once.
+- **Fresh installs:** Radio Clock starts on, switching apps doesn't pause music by default, and
+  **- / =** adjust Custom volume. F8 and the anytime controller shortcuts start unassigned.
+  Your own logo takes priority over the bundled CUSTOM artwork.
+
+### Installing or updating
+
+Close the game. Download **Install-GTA6-Custom-Radio.cmd** from this release and choose
+**[1] Install / Update**, or extract the whole ZIP and run the installer inside it.
+The standalone installer fetches the latest release; the ZIP installs its own version.
+
+**Coming from 1.6.x?** Use the new installer, not an older copy or just the ASI. Older installers
+can miss the new fonts and icons. Updating keeps your settings, bindings, music, links and personal
+theme files. On Frontier, turn off the built-in radio first and leave the integrated host enabled.
+See the [installation guide](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v1.7.0/README.md#install).
+
+Thanks to [Switchbladd](https://github.com/Switchbladd) for #26, #27, #28 and #29.
+[Full changes since 1.6.2](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/compare/v1.6.2...v1.7.0)
+
+<details>
+<summary>Previous releases (1.6.2 and earlier)</summary>
+
 ### 1.6.2 (hotfix)
 
 - **No more crackling on Spotify.** Spotify's sound reaches the game live, as fast as it plays, while the
@@ -239,3 +281,5 @@ The progress and volume bars need `enable_overlay = true` in `vise.ini` to appea
 (for Larp that's `Larp\bin\`). Full instructions and every setting are in `README.txt`.
 
 Built on [GTA6-FM](https://github.com/mastersword64/GTA6-FM) by mastersword64. Runs on [VISE](https://github.com/letilav0/VISE).
+
+</details>

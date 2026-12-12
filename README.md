@@ -3,11 +3,14 @@
 Your own radio station on GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 
 GTA6 Custom Radio adds a **Custom** station to the radio wheel. On it you can play your own music
-(MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), **YouTube / YouTube Music** playlists, or **Spotify** (desktop app or web
-player) while you drive. Custom has its own name on the wheel. By default it uses the game's own sound engine,
+(MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), **YouTube / YouTube Music** playlists, **Plex**, or **Spotify**
+(desktop app or web player) while you drive. Custom has its own name on the wheel. By default it uses the game's own sound engine,
 so it sounds like a car radio, and speakers in the world can play it too.
 
 **[Download the latest release](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/releases/latest)**
+
+**New in 1.7.0:** Open **Pause → Custom Radio Settings** to adjust playback, change controls
+or manage your music. [What's new](.github/release_notes.md) · [Settings guide](SETTINGS.md)
 
 ![The Custom station, named "My Playlist", on the radio wheel](docs/screenshot.png)
 
@@ -59,8 +62,12 @@ For a standalone runner the installer then:
   logo and YouTube cache are kept;
 - on Larp and Vodka, offers to turn off `vise-mnk.asi` (see [Troubleshooting](#troubleshooting)).
 
-Use a fresh ZIP or the standalone installer to update. **[2] Uninstall** removes the mod and asks before deleting your music
-and settings; VISE stays. You can also drag your runner folder onto the installer, or run
+**Updating from 1.6.x?** Download a fresh installer. Older copies can miss the new fonts and icons.
+Run the standalone installer to get the latest release, or run the one in an extracted ZIP to install
+that version. Your existing controls and settings stay as they are.
+
+**[2] Uninstall** removes the mod and asks before deleting your music and settings on standalone runners.
+VISE stays. You can also drag your runner folder onto the installer to install or update, or run
 `Install-GTA6-Custom-Radio.cmd /install "<runner folder>"` without any questions.
 
 ### By hand
@@ -69,7 +76,7 @@ Use the installer instead on an integrated script host such as Frontier. See [ru
 
 1. Download `GTA6-Custom-Radio.zip` from the [releases](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/releases/latest) and unzip it.
    You also need [VISE](https://github.com/letilav0/VISE/releases/latest) in your runner folder.
-2. Copy the `plugins` folder from the zip into the folder that holds your runner `.exe`
+2. **For a new installation**, copy the `plugins` folder into the folder that holds your runner `.exe`
    (for Larp that's `Larp\bin\`). It merges with the `plugins` folder that's already there.
    You should end up with:
 
@@ -93,7 +100,8 @@ settings added in newer versions are appended to your `radio.ini` automatically.
 time the game starts, your `plugins\gta6-fm` folder (settings and music) is moved to
 `plugins\gta6-custom-radio` automatically. The mod stays off while the old `gta6-fm.asi` is still there.
 
-**Uninstalling:** delete `plugins\gta6-custom-radio.asi` and the `plugins\gta6-custom-radio` folder.
+**Uninstalling by hand:** remove only `plugins\gta6-custom-radio.asi`. Keep the `gta6-custom-radio`
+folder: it contains your songs, settings and links, including tracks moved to `removed-music`.
 The mod doesn't change any game files or saves; everything happens in memory while the game runs.
 
 ### ViceMods 6
@@ -248,12 +256,11 @@ so picking Custom on the wheel (or starting the game) goes straight back to it.
 
 - **Song title and artist:** shown under the station name while Custom plays, and they change as soon as
   the song changes.
-- **Progress bar:** an orange bar under the song info, with your place in the song on the left and the
-  song's length on the right, and **LT** / **RT** at its ends as a reminder of the scrub buttons. It moves as the song plays and when you scrub. It only shows while the
-  radio wheel is open on Custom.
+- **Progress bar:** on the Custom wheel or a supported speaker screen, the bar shows elapsed time
+  and song length. Seek prompts appear when the track supports seeking.
 - **Volume bar:** a vertical bar under the progress bar shows the volume while you change it with Y / B,
   and fades away after a couple of seconds.
-- **Controls:** a small box in the bottom-left corner lists the controller buttons while the radio
+- **Controls:** a panel at the bottom left shows assigned keyboard and controller shortcuts while the radio
   wheel is open: on Custom, its own controls; on the game's stations, the volume buttons. It follows
   your `radio.ini`, so a button you change or turn off changes there too (`show_controls=0` hides it).
 
@@ -673,8 +680,8 @@ radio songs and of the DJ's recordings, no audio.
 ## Building from source
 
 The plugin is a VISE C++ plugin built with CMake and MSVC (Windows, x64). The GitHub Actions workflow in
-`.github/workflows/build.yml` builds it on every push. When `VERSION` changes on `main`, it publishes a release (`v` + VERSION)
-with the zip. A commit message containing `[republish]` replaces the release of the current version.
+`.github/workflows/build.yml` builds pull requests and pushes to `main` and `dev`. On `main`,
+a new `VERSION` publishes the ZIP and standalone installer after both the build and installer tests pass. A commit message containing `[republish]` replaces the release of the current version.
 
 To build locally, install Visual Studio 2022 with C++ and the Windows SDK, CMake 3.24+
 and current stable Rust with Cargo (x86_64-pc-windows-msvc). CMake builds the native menu

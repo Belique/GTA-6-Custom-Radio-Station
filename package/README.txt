@@ -9,6 +9,15 @@ GTA6 Custom Radio adds a Custom station to the radio wheel. On it you can play y
 while you drive. Custom has its own name on the wheel. By default it uses the game's own
 sound engine, so it sounds like a car radio, and speakers in the world can play it too.
 
+NEW IN 1.7.0
+------------
+Open Pause > Custom Radio Settings to change playback, controls and appearance.
+In Sources, open Local Files to manage songs or YouTube Links to manage links.
+Restore all resets only the current tab. Existing bindings survive an update.
+
+Updating from 1.6.x? Close the game and run the installer from this extracted ZIP.
+Use the new installer, not just the ASI or an older installer, to get the fonts and icons.
+
 CREDITS
 -------
 
@@ -65,7 +74,7 @@ With the installer (easiest):
 
 By hand (VISE must already be in your runner folder):
 
-1. Copy the plugins folder from this zip into the folder that holds your runner .exe
+1. For a new installation, copy the plugins folder from this zip into the folder that holds your runner .exe
    (for Larp that's Larp\bin\). It merges with the plugins folder that's already there.
    You should end up with:
 
@@ -87,7 +96,8 @@ Coming from the earlier test version (gta6-fm.asi): delete plugins\gta6-fm.asi. 
 time the game starts, your plugins\gta6-fm folder (settings and music) is moved to
 plugins\gta6-custom-radio automatically. The mod stays off while the old gta6-fm.asi is still there.
 
-Uninstalling: delete plugins\gta6-custom-radio.asi and the plugins\gta6-custom-radio folder. The mod doesn't change
+Uninstalling by hand: remove only plugins\gta6-custom-radio.asi. Keep the gta6-custom-radio folder:
+it contains your songs, settings, links and removed-music folder. The mod doesn't change
 any game files or saves; everything happens in memory while the game runs.
 
 ViceMods 6
@@ -205,12 +215,11 @@ On the radio wheel
 
 - Song title and artist: shown under the station name while Custom plays, and they change as soon
   as the song changes.
-- Progress bar: an orange bar under the song info, with your place in the song on the left and the
-  song's length on the right, and LT / RT at its ends as a reminder of the scrub buttons. It moves as the song plays and when you scrub. It only shows while
-  the radio wheel is open on Custom.
+- Progress bar: on the Custom wheel or a supported speaker screen, the bar shows elapsed
+  time and song length. Seek prompts appear when the track supports seeking.
 - Volume bar: a vertical bar under the progress bar shows the volume while you change it with
   Y / B, and fades away after a couple of seconds.
-- Controls: a small box in the bottom-left corner lists the controller buttons while the radio
+- Controls: a panel at the bottom left shows keyboard and controller shortcuts while the radio
   wheel is open: on Custom, its own controls; on the game's stations, the volume buttons. It
   follows your radio.ini, so a button you change or turn off changes there too (show_controls=0
   hides it).

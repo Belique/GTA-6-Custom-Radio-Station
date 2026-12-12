@@ -84,6 +84,32 @@ try {
             catch { if ($_.Exception.Message -notlike 'Incomplete radio package:*') { throw } }
             if ((Get-Content "$bin\plugins\$DATA_NAME.asi" -Raw) -ne 'legacy') { throw "Replaced ASI for $case" }
         }
+
+        # Upgrade this same 1.6.x installation through the standalone latest-release path.
+        $candidate = (Resolve-Path -LiteralPath $Archive).Path
+        $version = (Get-Content -Raw -LiteralPath "$package\VERSION").Trim()
+        function Get-LatestRelease {
+            [pscustomobject]@{ tag_name="v$version"; assets=@([pscustomobject]@{
+                name=$MOD_ASSET; size=(Get-Item -LiteralPath $candidate).Length; browser_download_url='candidate'
+            }) }
+        }
+        function Get-Download($url,$dest) {
+            if ($url -ne 'candidate') { throw 'Expected the current release ZIP' }
+            Copy-Item -LiteralPath $candidate -Destination $dest
+        }
+        if (!(Install-Mod $bin) -or (Get-Content "$userDir\$VERSION_FILE" -Raw).Trim() -ne $version) {
+            throw 'Standalone update did not record the candidate version'
+        }
+        foreach ($f in 'radio.ini','youtube.txt','music\mine.mp3','radio-menu-theme\body.ttf') {
+            if ((Get-Content -LiteralPath "$userDir\$f" -Raw) -cne "keep $f") { throw "Upgrade replaced $f" }
+        }
+        foreach ($f in 'gta6-custom-radio.asi','gta6-custom-radio\radio-menu-theme\heading.ttf',
+                       'gta6-custom-radio\radio-menu-theme\prompts\xbox-a.png','gta6-custom-radio\fonts\Barlow-SemiBold.ttf') {
+            if ((Get-FileHash -LiteralPath "$bin\plugins\$f").Hash -ne (Get-FileHash -LiteralPath "$package\plugins\$f").Hash) {
+                throw "Missing or outdated file after upgrade: $f"
+            }
+        }
+        Write-Output "PASS standalone: 1.6.2 -> $version, plugin and HUD updated without replacing user files"
     }
     Write-Output 'PASS standalone: pre-font install and update, custom files preserved, damaged modern builds rejected'
 

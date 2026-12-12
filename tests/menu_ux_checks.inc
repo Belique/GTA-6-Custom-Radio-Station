@@ -108,7 +108,10 @@ static int direct_settings_flow() {
     fail_delete=false;m.choose();m.move(1);m.choose();T(m.view().title=="Local Files" && deleted==1 && scanned==4);
     T(m.view().note=="No playable files found in the music folder.");
     m.back(); T(m.view().title=="Music sources");
-    T(focus_row(m,"YouTube Links")); m.choose();
+    T(focus_row(m,"YouTube Links"));
+    T(m.view().note.find("public or unlisted")!=std::string::npos);
+    m.choose();
+    T(m.view().note.find("Private links")!=std::string::npos);
     T(m.view().title=="YouTube Links" && glyph("B",Face::prompt_xbox,footer_y,1));
     m.choose(); T(added==1);
     T(focus_row(m,"Example")); m.choose();

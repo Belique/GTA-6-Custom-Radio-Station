@@ -1653,6 +1653,21 @@ pub(crate) unsafe extern "system" fn hook_ui_command(
     unsafe { orig(bindings, msg) }
 }
 
+// VISE returns a full C int, not the byte used by the game's direct path.
+// The normal pause list, VISE pages, and unhandled radio actions must reach
+// the provider exactly once, with the same arguments and result.
+pub(crate) unsafe extern "system" fn hook_vise_command(
+    bindings: *mut c_void,
+    msg: *mut c_void,
+) -> i32 {
+    if unsafe { radio_input(msg) } {
+        return 1;
+    }
+    type Orig = unsafe extern "system" fn(*mut c_void, *mut c_void) -> i32;
+    let orig: Orig = unsafe { std::mem::transmute(ORIG_UI_COMMAND.load(Ordering::Acquire)) };
+    unsafe { orig(bindings, msg) }
+}
+
 unsafe fn bind_page_state(this: *mut c_void, cat: u32, refocus: bool) {
     let state = screen_lock().as_ref().and_then(|s| {
         let (_, first, pos) = positions(s, cat, 0)?;
@@ -1907,6 +1922,47 @@ mod tests {
         s.rows[0].flags |= PAD_CAPTURE;
         assert_eq!(dispatch(&s, 10, 2, BACK, false), Handled);
     }
+    fn exercise_shared_input() {
+        // Fake messages use the same IsA interface as the native widgets.
+        #[repr(C)]
+        struct Message {
+            methods: *const usize,
+            key: u32,
+        }
+        unsafe extern "system" fn is_a(msg: *mut c_void, key: *const u32) -> u8 {
+            unsafe { u8::from((*msg.cast::<Message>()).key == *key) }
+        }
+        unsafe extern "system" fn host(calls: *mut c_void, msg: *mut c_void) -> i32 {
+            unsafe { *calls.cast::<usize>() += 1 };
+            if msg.is_null() { -37 } else { 0x10a }
+        }
+        let methods = [is_a as *const () as usize];
+        let mut msg = Message { methods: methods.as_ptr(), key: ACCEPT };
+        let input = std::ptr::from_mut(&mut msg).cast();
+        let mut calls = 0usize;
+        let ctx = std::ptr::from_mut(&mut calls).cast();
+        let old = ORIG_UI_COMMAND.swap(host as *const () as usize, Ordering::AcqRel);
+        let cat = screen_lock().as_ref().unwrap().tabs[1].cat_id;
+        let prev = CATEGORY.swap(cat, Ordering::AcqRel);
+        let line = LINEAR.swap(0, Ordering::AcqRel);
+        ACTIVE_SCREEN.store(SCREEN_NONE, Ordering::Release);
+        assert_eq!(unsafe { hook_vise_command(ctx, input) }, 0x10a);
+        ACTIVE_SCREEN.store(SCREEN_RADIO, Ordering::Release);
+        assert_eq!(unsafe { hook_vise_command(ctx, input) }, 1);
+        let mut event = Event { kind: 0, row: 0, value: 0, token: 0 };
+        assert!(unsafe { cr_poll(&mut event) });
+        assert_eq!((event.kind, event.row, event.token), (3, 2, 17));
+        assert!(!unsafe { cr_poll(&mut event) });
+        let mut back = Message { methods: methods.as_ptr(), key: BACK };
+        let input = std::ptr::from_mut(&mut back).cast();
+        assert_eq!(unsafe { hook_vise_command(ctx, input) }, 0x10a);
+        assert_eq!(unsafe { hook_vise_command(ctx, std::ptr::null_mut()) }, -37);
+        assert_eq!(calls, 3);
+        CATEGORY.store(prev, Ordering::Release);
+        LINEAR.store(line, Ordering::Release);
+        ORIG_UI_COMMAND.store(old, Ordering::Release);
+    }
+
     #[test]
     fn profile_widgets_and_session_boundaries() {
         let row = |kind, current, max| Wire {
@@ -1943,6 +1999,7 @@ mod tests {
             unsafe { CStr::from_ptr(text_for(HASH_SETTINGS_SCREEN_TITLE).unwrap()) },
             c"CUSTOM RADIO SETTINGS"
         );
+        exercise_shared_input();
         let vt = Box::leak(Box::new(build_vtables(0)));
         let s = alloc_slider(vt, 0, 0, 101, 0, 0, false).cast::<NativeSliderItem>();
         let t = alloc_toggle(vt, 1, 0, 0, true, KIND_ROW, 1, false).cast::<NativeToggleItem>();

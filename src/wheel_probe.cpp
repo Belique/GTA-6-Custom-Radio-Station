@@ -157,7 +157,7 @@ WheelHud read_component(uintptr_t manager, uintptr_t state_method, uint32_t comp
 }
 } // namespace
 
-static WheelHud hud_component(uint32_t component)
+WheelHud hud_component(uint32_t component)
 {
     // Use the already identified image; never start a scan during a frame.
     const auto image=reinterpret_cast<uintptr_t>(g_base);

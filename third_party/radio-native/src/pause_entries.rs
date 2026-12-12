@@ -636,6 +636,7 @@ unsafe fn inject_entries(base: usize) -> bool {
     };
     let mut settings: Option<(u32, *mut c_void, *mut c_void)> = None;
     let mut button = std::ptr::null_mut::<c_void>();
+    let mut last_provider = None;
     for i in 0..count as usize {
         let child = unsafe { *children.add(i) };
         if child.is_null() || unsafe { *(child as *const usize) } != base + VT_SIDEBAR_BUTTON {
@@ -646,8 +647,13 @@ unsafe fn inject_entries(base: usize) -> bool {
             continue;
         }
         let label = unsafe { *((text as usize + 0x198) as *const u32) };
-        if label == HASH_SETTINGS_LABEL {
+        if label == HASH_SETTINGS_LABEL && settings.is_none() {
             settings = Some((i as u32, child, text));
+        }
+        // VISE rebinds its own rows by ordinal when the landing page
+        // reattaches. Inserting in front of them would steal their focus.
+        if VIA_VISE.load(Ordering::Acquire) && vise_pause_label(label) {
+            last_provider = Some(i as u32);
         }
         if label == HASH_RADIO {
             button = child;
@@ -664,7 +670,7 @@ unsafe fn inject_entries(base: usize) -> bool {
                 settings_btn,
                 settings_text,
                 HASH_RADIO,
-                settings_idx + 1,
+                after_providers(settings_idx, last_provider),
             )
         };
     }
@@ -809,7 +815,40 @@ pub extern "C" fn cr_uses_dictionary() -> bool {
     USE_DICTIONARY.load(Ordering::Acquire)
 }
 
+static VIA_VISE: AtomicBool = AtomicBool::new(false);
+fn vise_pause_label(label: u32) -> bool {
+    // TextHook::add in VISE 0.4.0 allocates 256 consecutive label IDs.
+    (0x4C41_5251..=0x4C41_5350).contains(&label)
+}
+fn after_providers(settings: u32, provider: Option<u32>) -> u32 {
+    settings.max(provider.unwrap_or(0)) + 1
+}
+
+#[cfg(not(test))]
+unsafe extern "C" {
+    fn cr_vise_route(entry: *const u8) -> usize;
+}
+fn verified_route(entry: &[u8]) -> usize {
+    if entry.len() != 16 {
+        return 0;
+    }
+    #[cfg(not(test))]
+    // SAFETY: the verifier reads the 16-byte command registration only.
+    unsafe { cr_vise_route(entry.as_ptr()) }
+    #[cfg(test)]
+    0
+}
+
+fn shared_route(rva: usize, entry: &[u8], verify: impl FnOnce(&[u8]) -> usize) -> Option<usize> {
+    if rva != crate::native_screen::RVA_UI_COMMAND {
+        return None;
+    }
+    let route = verify(entry);
+    (route != 0).then_some(route)
+}
+
 pub fn install(base: usize, have_dictionary: bool) {
+    VIA_VISE.store(false, Ordering::Release);
     USE_DICTIONARY.store(false, Ordering::Release);
     SHARED_UI.store(false, Ordering::Release);
     // SAFETY: the executable is mapped at `base`; reading its code bytes.
@@ -894,11 +933,16 @@ pub fn install(base: usize, have_dictionary: bool) {
             &ns::ORIG_SCREEN_UPDATE,
         ),
     ];
+    let mut via_vise = None;
     for (name, rva, expected, _, _) in screen_detours {
         // SAFETY: the executable is mapped at `base`; reading its code bytes.
         let actual =
             unsafe { std::slice::from_raw_parts((base + rva) as *const u8, expected.len()) };
         if actual != expected {
+            if let Some(route) = shared_route(rva, actual, verified_route) {
+                via_vise = Some(route);
+                continue;
+            }
             SHARED_UI.store(true, Ordering::Release);
             crate::log(&format!(
                 "pause entries: {name} entry bytes differ; nothing installed"
@@ -918,7 +962,18 @@ pub fn install(base: usize, have_dictionary: bool) {
     IMAGE_BASE.store(base, Ordering::Release);
     ns::init(base);
     for (name, rva, entry, hook, orig) in screen_detours {
-        if let Err(e) = crate::host::detour(base + rva, entry, hook, orig) {
+        // VISE owns the game's route for the entire session. Leave it
+        // untouched and wrap only its verified command handler instead.
+        let (target, callback) = match via_vise {
+            Some(route) if rva == ns::RVA_UI_COMMAND => {
+                (route, ns::hook_vise_command as *const () as usize)
+            }
+            _ => (base + rva, hook),
+        };
+        if let Err(e) = crate::host::detour(target, entry, callback, orig) {
+            if via_vise.is_some() {
+                SHARED_UI.store(true, Ordering::Release);
+            }
             crate::log(&format!("pause entries: failed to hook {name}: {e}"));
             return;
         }
@@ -949,6 +1004,7 @@ pub fn install(base: usize, have_dictionary: bool) {
         ));
         return;
     }
+    VIA_VISE.store(via_vise.is_some(), Ordering::Release);
     let mut placed = 0;
     let mut swapped: Vec<(u32, usize)> = Vec::new();
     for (name, slot, expected, hook, orig) in slots {
@@ -977,6 +1033,21 @@ pub(crate) fn return_to_radio() {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    #[test]
+    fn only_confirmed_vise_commands_are_shareable() {
+        use crate::native_screen as ns;
+        let route = ns::RVA_UI_COMMAND;
+        let other = ns::RVA_FILL_TABS;
+        assert_eq!(shared_route(route, &[0; 16], |_| 123), Some(123));
+        assert_eq!(shared_route(route, &[0; 16], |_| 0), None);
+        assert_eq!(shared_route(other, &[0; 16], |_| panic!("wrong target")), None);
+        assert_eq!(after_providers(5, None), 6);
+        assert_eq!(after_providers(5, Some(7)), 8);
+        assert_eq!(after_providers(5, Some(4)), 6);
+        assert!(vise_pause_label(0x4C41_5251) && vise_pause_label(0x4C41_5350));
+        assert!(!vise_pause_label(0x4C41_5351) && !vise_pause_label(HASH_RADIO));
+    }
+
     pub(crate) fn exercise_launch(launch: unsafe extern "system" fn(*mut c_void) -> usize) {
         use crate::native_screen::{SCREEN_NONE, SCREEN_RADIO};
         unsafe extern "system" fn accept(_: *mut c_void, message: *mut c_void) -> u32 {

@@ -33,6 +33,7 @@ namespace {
 
 std::mutex g_mu;
 OverlayState g_state;
+uint64_t g_update_ms=0; // protected by g_mu
 std::thread g_thread;
 std::atomic<bool> g_quit{false};
 LogFn g_log = nullptr;
@@ -63,6 +64,7 @@ using DispatchFn = int(__cdecl*)(int);
 
 std::atomic<const UiBridge*> g_bridge{nullptr};
 std::atomic<unsigned long long> g_bridge_frame_ms{0};   // last frame drawn through the bridge
+std::atomic<bool> g_reload_fonts{false};
 thread_local int g_depth = 0;                           // re-entry through another forwarding plugin
 
 // Other loaded plugins exporting both bridge functions, in load order (never this one).
@@ -84,19 +86,27 @@ int next_plugins(SetBridgeFn* sets, DispatchFn* dispatches, int max)
     return n;
 }
 
-BOOL CALLBACK find_game_window(HWND w, LPARAM out)
+bool game_candidate(HWND w)
 {
+    if(!w || !IsWindow(w) || !IsWindowVisible(w) || GetWindow(w,GW_OWNER))return false;
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
-    if (pid != GetCurrentProcessId() || !IsWindowVisible(w) || GetWindow(w, GW_OWNER)) return TRUE;
+    if(pid!=GetCurrentProcessId() || (GetWindowLongPtrW(w,GWL_EXSTYLE)&WS_EX_NOACTIVATE))return false;
     wchar_t cls[64] = {};
     GetClassNameW(w, cls, 64);
-    if (!wcscmp(cls, L"GTA6CR_Overlay")) return TRUE;
+    if(!wcscmp(cls,L"GTA6CR_Overlay"))return false;
     RECT r{};
-    GetClientRect(w, &r);
-    if (r.right - r.left < 320) return TRUE;
-    *reinterpret_cast<HWND*>(out) = w;
-    return FALSE;
+    return GetClientRect(w,&r) && r.right>=320 && r.bottom>=180;
+}
+
+BOOL CALLBACK find_game_window(HWND w, LPARAM out)
+{
+    if(!game_candidate(w))return TRUE;
+    auto& best=*reinterpret_cast<HWND*>(out);
+    RECT a{},b{};
+    GetClientRect(w,&a);
+    if(!best || !GetClientRect(best,&b) || a.right*a.bottom>b.right*b.bottom)best=w;
+    return TRUE;
 }
 
 std::string mmss(double t)
@@ -116,9 +126,10 @@ struct Canvas {
     HBITMAP mbmp = nullptr, mold = nullptr;
     uint32_t* mask = nullptr;
 
-    void resize(int nw, int nh)
+    bool resize(int nw, int nh)
     {
-        if (nw == w && nh == h) return;
+        if(nw<=0 || nh<=0)return false;
+        if (nw == w && nh == h) return true;
         free();
         w = nw;
         h = nh;
@@ -136,11 +147,16 @@ struct Canvas {
         mbmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, reinterpret_cast<void**>(&mask), nullptr, 0);
         mold = (HBITMAP)SelectObject(mdc, mbmp);
         ReleaseDC(nullptr, screen);
+        if(!px || !mask || !old || !mold){free();return false;}
+        return true;
     }
     void free()
     {
-        if (dc) { SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); }
-        if (mdc) { SelectObject(mdc, mold); DeleteObject(mbmp); DeleteDC(mdc); }
+        if (dc) { if(old)SelectObject(dc, old); DeleteDC(dc); }
+        if (mdc) { if(mold)SelectObject(mdc, mold); DeleteDC(mdc); }
+        if(bmp)DeleteObject(bmp);
+        if(mbmp)DeleteObject(mbmp);
+        bmp=mbmp=old=mold=nullptr;
         dc = mdc = nullptr;
         px = mask = nullptr;
         w = h = 0;
@@ -195,14 +211,23 @@ HWND make_layer_window(const wchar_t* cls)
                            WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
 }
 
-void present(HWND wnd, Canvas& c, int x, int y, BYTE opacity=255)
+bool present(HWND wnd, Canvas& c, int x, int y, BYTE opacity=255)
 {
     POINT dst{x, y}, src{0, 0};
     SIZE size{c.w, c.h};
     BLENDFUNCTION bf{AC_SRC_OVER, 0, opacity, AC_SRC_ALPHA};
     HDC screen = GetDC(nullptr);
-    UpdateLayeredWindow(wnd, screen, &dst, &size, c.dc, &src, 0, &bf, ULW_ALPHA);
+    const bool ok=UpdateLayeredWindow(wnd,screen,&dst,&size,c.dc,&src,0,&bf,ULW_ALPHA)!=FALSE;
+    const auto error=ok?0:GetLastError();
     ReleaseDC(nullptr, screen);
+    if(!ok && g_log){
+        static uint64_t retry_log=0;
+        if(GetTickCount64()>=retry_log){
+            retry_log=GetTickCount64()+10000;
+            g_log("radio HUD: window update failed (%lu); retrying",error);
+        }
+    }
+    return ok;
 }
 
 // Draws text through a grayscale mask (GDI can't write alpha): soft shadow, then white
@@ -287,17 +312,10 @@ void run()
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpszClassName = L"GTA6CR_Overlay";
     RegisterClassW(&wc);
-    HWND wnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-                               wc.lpszClassName, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
-    if (!wnd) {
-        if (g_log) g_log("bar: could not create the overlay window (%lu)", GetLastError());
-        return;
-    }
-    if (g_log) g_log("bar: overlay ready");
-    // Two more windows: the controls box (bottom-left, while the wheel or a speaker menu is open) and the
-    // "Source:" note above the song bar after a source change.
-    HWND pnl = make_layer_window(wc.lpszClassName), srcw = make_layer_window(wc.lpszClassName);
-    HWND npw = make_layer_window(wc.lpszClassName);   // "Now playing" card
+    HWND wnd=nullptr, pnl=nullptr, srcw=nullptr, npw=nullptr;
+    uint64_t repair_at=0;
+    hud::Route last_route=hud::Route::waiting;
+    uint64_t report_at=0;
     Canvas pcanvas, scanvas, ncanvas;
     HFONT pfont = nullptr, tfont = nullptr, hfont = nullptr, label_font = nullptr;
     int pfont_px = 0;
@@ -317,14 +335,34 @@ void run()
         Sleep(16);
 
         OverlayState s;
+        uint64_t tick;
         {
             std::lock_guard<std::mutex> lk(g_mu);
             s = g_state;
+            tick=g_update_ms;
         }
-        if (!game || !IsWindow(game)) {
-            game = nullptr;
-            EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
+        const auto now=GetTickCount64();
+        if(now>=repair_at || (!game && now+1800>=repair_at)){
+            // A runner can recreate its top-level window during a mode switch.
+            const auto next=static_cast<HWND>(overlay_game_window());
+            if(game!=next){
+                game=next;
+                pkey.clear();nkey.clear();skey.clear();last_key.clear();
+            }
+            auto repair=[&](HWND& window,bool& shown,std::string& key){
+                if(window && GetWindowThreadProcessId(window,nullptr)==GetCurrentThreadId())return;
+                window=make_layer_window(wc.lpszClassName);
+                shown=false;
+                key.clear();
+            };
+            repair(wnd,visible,last_key);repair(pnl,pvis,pkey);
+            repair(srcw,svis,skey);repair(npw,nvis,nkey);
+            if(g_log && (!repair_at || !wnd || !pnl || !srcw || !npw))
+                g_log("radio HUD: overlay windows bar=%d controls=%d note=%d track=%d",
+                      !!wnd,!!pnl,!!srcw,!!npw);
+            repair_at=now+2000;
         }
+        if(game && !game_candidate(game))game=nullptr;
         DWORD fg_pid = 0;
         GetWindowThreadProcessId(GetForegroundWindow(), &fg_pid);
         RECT rc{};
@@ -339,17 +377,22 @@ void run()
         const float reveal=s.wheel_fade.sample(GetTickCount64());
         const BYTE opacity=BYTE(std::lround(reveal*255.f));
         const bool song = s.show && s.len_s > 0;
-        // Drawn in-game instead. Once VISE's overlay has drawn, this window stays off for the session:
-        // a pause in its frames means the game itself stopped drawing (a hitch, a freeze), and drawing
-        // here then put a second copy over the frozen picture.
-        const bool bridged = g_bridge_frame_ms.load() != 0;
-        const bool ingame = !bridged && have && !IsIconic(game) && fg_pid == GetCurrentProcessId();
-        const bool show = ingame && opacity && (song || vol_k > 0);
+        const auto drawn=g_bridge_frame_ms.load();
+        const auto route=hud::route(now,drawn,tick);
+        if(route!=last_route && g_log && now>=report_at){
+            g_log("radio HUD: renderer=%s%s",route==hud::Route::bridge?"VISE":
+                  route==hud::Route::waiting?"waiting for game":"window",
+                  drawn && route==hud::Route::layers?" (VISE frames stopped)":"");
+            last_route=route;
+            report_at=now+1000;
+        }
+        const bool ingame=route==hud::Route::layers && have && !IsIconic(game) && fg_pid==GetCurrentProcessId();
+        const bool show = ingame && wnd && opacity && (song || vol_k > 0);
 
         // Font for the controls box and the source note, sized to the window.
         if (have) {
-            const int cpx = std::max(12, (int)std::lround(rc.bottom * 0.0200f));
-            if (cpx != pfont_px) {
+            const int cpx = hud::card_px(float(rc.right),float(rc.bottom));
+            if (cpx != pfont_px || !pfont || !tfont) {
                 if (pfont) DeleteObject(pfont);
                 pfont = CreateFontW(-cpx, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
                                     ANTIALIASED_QUALITY, DEFAULT_PITCH, hud_assets().face(1)?hud_assets().face(1):L"Segoe UI Semibold");
@@ -392,14 +435,14 @@ void run()
             for(const auto& t:card.labels)key+="|"+t.text;
             for(const auto& g:card.glyphs)key+="|"+g.key+(g.image?g.image:"");
             if(key==last)return;
-            last=key;
-            canvas.resize(int(card.w),int(card.h));
+            last.clear();
+            if(!canvas.resize(int(card.w),int(card.h)))return;
             memset(canvas.px,0,size_t(canvas.w)*canvas.h*4);
             for(const auto& b:card.boxes)fill_rect(canvas,b.x,b.y,b.w,b.h,b.r,b.g,b.b,b.a);
             for(const auto& t:card.labels)
                 text(canvas,faces[t.face],t.text,int(t.x+.5f),int(t.y+t.height*.5f+.5f),0,1.f,t.shade,false);
             for(const auto& glyph:card.glyphs)draw_glyph(canvas,pfont,glyph);
-            present(wnd,canvas,x,y,BYTE(std::lround(fade*255)));
+            if(present(wnd,canvas,x,y,BYTE(std::lround(fade*255))))last=key;
         };
         if (!playing) {
             if (nvis) { ShowWindow(npw, SW_HIDE); nvis = false; nkey.clear(); }
@@ -437,13 +480,12 @@ void run()
             const int x = org.x + (int)(bxs + bws / 2 - w / 2.f), y = org.y + (int)(bys - ts.cy * 2.6f);
             const int k = (int)(src_k * 32);
             const std::string key = t + "|" + std::to_string(x) + "," + std::to_string(y) + "|" + std::to_string(k);
-            if (key != skey) {
-                skey = key;
-                scanvas.resize(w, h);
+            if (key != skey && scanvas.resize(w,h)) {
                 memset(scanvas.px, 0, (size_t)w * h * 4);
                 fill_rect(scanvas, 0, 0, (float)w, (float)h, 0, 0, 0, 0.55f * src_k);
                 text(scanvas, pfont, t, (int)(ts.cy * 0.6f), h / 2, 0, src_k);
-                present(srcw, scanvas, x, y);
+                if(present(srcw,scanvas,x,y))skey=key;
+                else skey.clear();
             }
             if (!svis) {
                 SetWindowPos(srcw, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -458,7 +500,7 @@ void run()
         const int sw = rc.right, sh = rc.bottom;
         const float bx = s.x * sw, by = s.y * sh, bw = s.w * sw, bh = std::max(3.f, s.h * sh);
         const int fpx = std::max(12, (int)std::lround(sh * s.text_size));
-        if (fpx != font_px) {
+        if (fpx != font_px || !font) {
             if (font) DeleteObject(font);
             font = CreateFontW(-fpx, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
                                ANTIALIASED_QUALITY, DEFAULT_PITCH, hud_assets().face(1)?hud_assets().face(1):L"Segoe UI Semibold");
@@ -483,8 +525,8 @@ void run()
         // Alpha changes even while the song position rounds to the same pixel.
         const std::string frame_key=std::string(key)+","+std::to_string(opacity);
         if (frame_key != last_key) {
-            last_key = frame_key;
-            canvas.resize(ww, wh);
+            last_key.clear();
+            if(!canvas.resize(ww,wh))continue;
             memset(canvas.px, 0, (size_t)ww * wh * 4);
             const float x0 = (float)pad, cy = top + bh / 2.f;
             auto paint=[&](const hud::Box& b){fill_rect(canvas,b.x,b.y,b.w,b.h,b.r,b.g,b.b,b.a);};
@@ -508,12 +550,7 @@ void run()
                 text(canvas, font, std::to_string(s.vol), (int)vx, (int)(vbot + fpx * 0.9f), 2, k);
             }
 
-            POINT dst{wx, wy}, src{0, 0};
-            SIZE size{ww, wh};
-            BLENDFUNCTION bf{AC_SRC_OVER, 0, opacity, AC_SRC_ALPHA};
-            HDC screen = GetDC(nullptr);
-            UpdateLayeredWindow(wnd, screen, &dst, &size, canvas.dc, &src, 0, &bf, ULW_ALPHA);
-            ReleaseDC(nullptr, screen);
+            if(present(wnd,canvas,wx,wy,opacity))last_key=frame_key;
         }
         if (!visible) {
             SetWindowPos(wnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -523,6 +560,7 @@ void run()
     canvas.free();
     pcanvas.free();
     scanvas.free();
+    ncanvas.free();
     if (font) DeleteObject(font);
     if (pfont) DeleteObject(pfont);
     if (hfont) DeleteObject(hfont);
@@ -530,6 +568,7 @@ void run()
     if (tfont) DeleteObject(tfont);
     if (pnl) DestroyWindow(pnl);
     if (srcw) DestroyWindow(srcw);
+    if (npw) DestroyWindow(npw);
     DestroyWindow(wnd);
 }
 
@@ -561,6 +600,7 @@ void overlay_update(const OverlayState& s)
 {
     std::lock_guard<std::mutex> lk(g_mu);
     g_state = s;
+    g_update_ms=GetTickCount64();
 }
 
 } // namespace fm
@@ -672,21 +712,26 @@ uint32_t load_ui_font(const fm::UiBridge* b, int px,const char* theme=nullptr)
     return 0;
 }
 
-void bridge_draw(const fm::UiBridge* b)
+bool bridge_draw(const fm::UiBridge* b)
 {
     fm::OverlayState s;
     {
         std::lock_guard<std::mutex> lk(fm::g_mu);
         s = fm::g_state;
     }
-    if (!b->draw_rect) return;
-    if (!g_bridge_game || !IsWindow(g_bridge_game)) {
+    if(!b->draw_rect || (!b->draw_text &&
+       (b->size<offsetof(fm::UiBridge,draw_text_ex)+sizeof(void*) || !b->draw_text_ex)))return false;
+    if(fm::g_reload_fonts.exchange(false)){
+        g_font_times_px=g_font_ctl_px=g_font_np_px=0;
+        g_bridge_game=nullptr;
+        g_sc_ms=0;
+    }
+    if (!fm::game_candidate(g_bridge_game)) {
         g_bridge_game = nullptr;
         EnumWindows(fm::find_game_window, reinterpret_cast<LPARAM>(&g_bridge_game));
     }
     RECT rc{};
-    if (!g_bridge_game || !GetClientRect(g_bridge_game, &rc) || rc.right <= 0 || rc.bottom <= 0) return;
-    fm::g_bridge_frame_ms = GetTickCount64();
+    if (!g_bridge_game || !GetClientRect(g_bridge_game, &rc) || rc.right <= 0 || rc.bottom <= 0) return false;
 
     float vol_k = 0.f;
     if (s.vol_ms) {
@@ -708,7 +753,7 @@ void bridge_draw(const fm::UiBridge* b)
         const float age = (GetTickCount64() - s.np_ms) / 1000.f;
         np_k = age < s.np_hold_s ? 1.f : std::max(0.f, 1.f - (age - s.np_hold_s) / 0.5f);
     }
-    if (!song && vol_k <= 0 && src_k <= 0 && !ctl && np_k <= 0) return;
+    if (!song && vol_k <= 0 && src_k <= 0 && !ctl && np_k <= 0) return true;
 
     // VISE's overlay draws in the swap chain's pixels (see install_size_watch); the window when unknown.
     g_sc_game = g_bridge_game;
@@ -734,7 +779,7 @@ void bridge_draw(const fm::UiBridge* b)
     const bool has_ex = b->size >= offsetof(fm::UiBridge, draw_text_ex) + sizeof(void*) && b->draw_text_ex;
     // Fonts sized to the window (loaded once per size; usable from the next frame).
     const int times_px = std::max(12, (int)std::lround(sh * s.text_size));
-    const int ctl_px = std::max(12, (int)std::lround(sh * 0.0200f));
+    const int ctl_px = fm::hud::card_px(sw,sh);
     if (times_px != g_font_times_px) { g_font_times_px = times_px; g_font_times = load_ui_font(b, times_px); }
     if (ctl_px != g_font_ctl_px) {
         g_font_ctl_px = ctl_px;
@@ -751,7 +796,7 @@ void bridge_draw(const fm::UiBridge* b)
         if (can_measure) b->measure_text(b->ctx, t.c_str(), font, &w, &h);
     };
     auto put_text = [&](float x, float y, const std::string& t, float r, float g, float bl, float a) {
-        if (has_ex && font) b->draw_text_ex(b->ctx, x, y, t.c_str(), r, g, bl, a, font);
+        if (has_ex && (font || !b->draw_text)) b->draw_text_ex(b->ctx, x, y, t.c_str(), r, g, bl, a, font);
         else if (b->draw_text) b->draw_text(b->ctx, x, y, t.c_str(), r, g, bl, a);
     };
     auto shadow_text = [&](float x, float y, const std::string& t, float a) {
@@ -834,6 +879,7 @@ void bridge_draw(const fm::UiBridge* b)
         text_size(v, w, h);
         shadow_text(vx + vw / 2 - w / 2, vtop + vh + th * 0.3f, v, vol_k);
     }
+    return true;
 }
 
 } // namespace
@@ -858,7 +904,9 @@ extern "C" __declspec(dllexport) int __cdecl vise_luau_set_ui_bridge(const fm::U
     if (d == 0) {
         if (bridge && bridge->size < offsetof(fm::UiBridge, draw_line)) return 1;   // too old to use
         fm::g_bridge = bridge;
-        if (fm::g_log) fm::g_log("bar: VISE overlay %s; the bars draw inside the game", bridge ? "bound" : "cleared");
+        fm::g_reload_fonts=true;
+        fm::g_bridge_frame_ms=0;
+        if (fm::g_log) fm::g_log("radio HUD: VISE overlay %s", bridge ? "bound" : "cleared");
         static std::atomic<bool> watching{false};
         if (bridge && !watching.exchange(true)) std::thread(install_size_watch).detach();
     }
@@ -879,8 +927,13 @@ extern "C" __declspec(dllexport) int __cdecl vise_luau_dispatch_ui(int overlay_o
     const int d = fm::g_depth;
     if (d == 0) {
         if (const fm::UiBridge* b = fm::g_bridge.load()) {
-            __try { bridge_draw(b); }
-            __except (EXCEPTION_EXECUTE_HANDLER) {}
+            __try {
+                const bool ok=bridge_draw(b);
+                if(fm::g_bridge.load()==b)fm::g_bridge_frame_ms=ok?GetTickCount64():0;
+            }
+            __except (EXCEPTION_EXECUTE_HANDLER) {
+                fm::g_bridge_frame_ms=0;
+            }
         }
     }
     static fm::SetBridgeFn sets[8];

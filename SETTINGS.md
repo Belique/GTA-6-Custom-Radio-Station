@@ -61,7 +61,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `now_playing` | Settings | `1` | Choose when the song title and artist pop up on screen. **Off** disables it. **On radio changes** includes skips, radio on, station changes and Custom source changes. **Every song** also shows it for new tracks on Custom. |
 | `now_playing_seconds` | Advanced | `4` | The meter shows 500-10,000 ms. Exact entry and the INI use seconds (0.5-10). |
 | `now_playing_x` | INI only | `0.0165` | Position of the card's left edge as a fraction of the screen width. |
-| `now_playing_y` | INI only | `0.695` | Position of the card's bottom edge as a fraction of screen height. |
+| `now_playing_y` | INI only | `0.695` | Preferred bottom edge as a fraction of screen height. Moves up to clear the controls or a detected HUD panel. |
 | `bar_x` | INI only | `0.4350` | Horizontal start of the wheel progress bar, relative to screen width. |
 | `bar_y` | INI only | `0.2850` | Vertical position of the wheel progress bar, relative to screen height. |
 | `bar_width` | INI only | `0.1220` | Width of the wheel progress bar as a fraction of screen width. |

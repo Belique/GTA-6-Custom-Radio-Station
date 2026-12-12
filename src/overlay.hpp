@@ -1,6 +1,7 @@
 #pragma once
 
 #include "radio_engine.hpp"
+#include "wheel_probe.hpp"
 
 #include <cstdint>
 #include <string>
@@ -56,7 +57,64 @@ struct WheelFade {
         exiting=true;
     }
 };
+namespace hud {
+// A callback is not a permanent lease. Don't paint a second copy over a
+// frozen frame: switch only while new game state is still arriving.
+enum class Route { layers, bridge, waiting };
+inline Route route(uint64_t now,uint64_t drawn,uint64_t tick){
+    if(!drawn)return Route::layers;
+    if(now<=drawn || now-drawn<1500)return Route::bridge;
+    return tick>drawn && (tick>=now || now-tick<350) ? Route::layers : Route::waiting;
+}
+} // namespace hud
+
+namespace hud {
+// The vehicle name above the radar is a temporary feed inside the main HUD,
+// not the vehicle details shown at the lower right during quick-select.
+// Keep inferred space separate from explicit component reports.
+struct CornerContext {
+    bool gameplay=false, vehicle_name=false, car_wheel=false;
+};
+
+struct CornerTracker {
+    uint64_t until=0, protected_card=0;
+    bool car_wheel=false;
+    CornerContext update(uint64_t now,bool car,bool same_car,bool wheel,uint64_t card){
+        if(!car){
+            *this={};
+            return {!wheel,false,false};
+        }
+        // The host doesn't expose this feed's rectangle. On vehicle entry
+        // and return from quick-select, allow the same six seconds as the
+        // station metadata lookup. Don't slide a live card down mid-fade.
+        if(!same_car || (car_wheel && !wheel)){
+            until=now+6000;
+            protected_card=0;
+        }
+        car_wheel=wheel;
+        if(!card || (protected_card && protected_card!=card))protected_card=0;
+        if(card && !wheel && now<until)protected_card=card;
+        return {!wheel,!wheel && card && card==protected_card,wheel};
+    }
+};
+} // namespace hud
+
+struct CornerHud {
+    WheelHud map=WheelHud::unknown, gps=WheelHud::unknown, vehicle=WheelHud::unknown;
+    float scale=1.f;
+    bool edges=false;
+    hud::CornerContext context{};
+    bool radar_space() const {
+        return map==WheelHud::shown || (map==WheelHud::unknown && context.gameplay);
+    }
+    bool name_space() const {return context.vehicle_name && radar_space();}
+    bool stats_space() const {
+        return vehicle==WheelHud::shown || (vehicle==WheelHud::unknown && context.car_wheel);
+    }
+};
+
 struct OverlayState {
+    CornerHud corners{};
     WheelFade wheel_fade;
     bool wheel_source=false;       // source notification from a wheel action
     bool   show = false;           // draw now (radio wheel open on the Custom song)

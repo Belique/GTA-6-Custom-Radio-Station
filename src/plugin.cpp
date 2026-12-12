@@ -52,6 +52,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <deque>
 #include <iterator>
 #include <map>
@@ -71,6 +72,21 @@ vise::Host g_host(nullptr);
 std::mutex g_log_mx;
 std::deque<std::string> g_log_queue;
 FILE* g_log_file = nullptr;
+
+// Keep one previous run for reports collected after a restart. An empty
+// startup must not displace the last useful log. Never truncate on error.
+FILE* start_radio_log(const std::wstring& dir)
+{
+    const auto current=dir+L"\\radio.log";
+    const auto previous=current+L".1";
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if(GetFileAttributesExW(current.c_str(),GetFileExInfoStandard,&info)){
+        if(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))return nullptr;
+        if(info.nFileSizeLow || info.nFileSizeHigh)
+            MoveFileExW(current.c_str(),previous.c_str(),MOVEFILE_REPLACE_EXISTING);
+    }
+    return _wfopen(current.c_str(),L"a");
+}
 
 void logf(const char* fmt, ...)
 {
@@ -1139,6 +1155,7 @@ static bool wheel_input_open(bool custom_wheel,uint64_t seen,uint64_t now) {
 }
 
 #include "wheel_keys.inc"
+#include "hud_corners.inc"
 
 // Radio metadata can arrive before the HUD opens and can stop updating
 // while a speaker is still open. Use the HUD for the transition boundaries,
@@ -2075,6 +2092,16 @@ void VISE_CALL on_tick(void*, double dt)
              hud==fm::WheelHud::shown?"shown":hud==fm::WheelHud::hidden?"hidden":"unknown",
              static_cast<unsigned long long>(now-menu_seen));
     }
+    // A missing wheel signal and a missing renderer look identical to the player.
+    // Log only a sustained mismatch, not ordinary taps or each song query.
+    static uint64_t blocked_since=0;
+    if(!allowed || !in_vehicle || !opener_held || session.visible)blocked_since=0;
+    else if(!blocked_since)blocked_since=now;
+    else if(now>=blocked_since+2000){
+        logf("radio HUD: opener held but no car HUD; quick-select=%s, recent metadata=%d",
+             hud==fm::WheelHud::shown?"shown":hud==fm::WheelHud::hidden?"hidden":"unknown",recent);
+        blocked_since=now+28000;
+    }
     const bool wheel_open=menu_open && in_vehicle;
     const bool speaker_input=menu_open && !in_vehicle;
     {
@@ -2387,6 +2414,15 @@ void VISE_CALL on_tick(void*, double dt)
         o.np_hold_s = g_cfg.now_playing_seconds;
         o.np_x = g_cfg.now_playing_x;
         o.np_y = g_cfg.now_playing_y;
+        // A card can start later in this tick than the wheel sample.
+        // Track the real session even with Show Controls disabled, including
+        // the exit animation, so no radar is inserted under a fading legend.
+        const auto frame=GetTickCount64();
+        const bool card=o.np_ms && !o.np_title.empty() &&
+            (frame<=o.np_ms || frame-o.np_ms<(o.np_hold_s+.5f)*1000.f);
+        static fm::hud::CornerTracker corners;
+        const auto context=corners.update(frame,in_vehicle,same_car,menu_open || session.visible,card?o.np_ms:0);
+        if(o.wheel_open || card)o.corners=visible_corners(frame,context);
         const uint32_t c = g_cfg.bar_color;
         o.fill[0] = (uint8_t)(c >> 24); o.fill[1] = (uint8_t)(c >> 16);
         o.fill[2] = (uint8_t)(c >> 8);  o.fill[3] = (uint8_t)c;
@@ -2585,7 +2621,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     CreateDirectoryW((dir + L"\\music").c_str(), nullptr);
     write_text_if_missing(dir + L"\\radio.ini", kDefaultIni);
     add_missing_ini_keys(dir + L"\\radio.ini");
-    g_log_file = _wfopen((dir + L"\\radio.log").c_str(), L"w");
+    g_log_file = start_radio_log(dir);
+    logf("custom-radio: session started");
 
     if (migrated) logf("custom-radio: moved your settings and music from plugins\\gta6-fm to plugins\\gta6-custom-radio");
     // The old plugin file must not run at the same time (both would hook the same game functions).

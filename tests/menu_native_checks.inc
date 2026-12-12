@@ -166,7 +166,10 @@ static int check_native_radio(){
     REQUIRE(change("entry.1") && change("item.remove") && !n.apply(ix("yes"),1,stale.token) && !moves);
     REQUIRE(change("yes") && moves==1 && target=="b/song.mp3");
     REQUIRE(!change("yes") && change("refresh") && command(7,"refresh"));
-    REQUIRE(change("links.open") && change("links.add") && adds==1 && change("entry.0"));
+    REQUIRE(row("links.open").help.find("public or unlisted")!=std::string::npos);
+    REQUIRE(change("links.open"));
+    REQUIRE(row("links.add").help.find("Private links")!=std::string::npos);
+    REQUIRE(change("links.add") && adds==1 && change("entry.0"));
     n.update(UINT64_MAX);
     REQUIRE(change("links.retry") && retries==1);
     REQUIRE(change("item.remove"));n.tab(3);n.tab(1);REQUIRE(!change("yes") && !removes);
@@ -454,6 +457,20 @@ static int check_native_radio(){
         g_cfg.button_names=old_names;
         std::cout<<"PASS wheel caps: 1-20 s, 1-10 points; old values preserved, auto PS/Xbox labels.\n";
     }
+    {
+        using fm::hud::route;
+        using fm::hud::Route;
+        REQUIRE(route(5000,0,5000)==Route::layers);           // unbound or failed
+        REQUIRE(route(5000,5000,5000)==Route::bridge);
+        REQUIRE(route(6499,5000,6480)==Route::bridge);        // short hitch
+        REQUIRE(route(6500,5000,5000)==Route::waiting);       // whole game frozen
+        REQUIRE(route(6500,5000,6150)==Route::waiting);       // stale game updates
+        REQUIRE(route(6500,5000,6480)==Route::layers);        // host stopped dispatching
+        REQUIRE(route(605000,5000,604990)==Route::layers);    // no permanent latch
+        REQUIRE(route(605001,605001,604990)==Route::bridge);  // automatic handoff
+        REQUIRE(route(605001,605002,604990)==Route::bridge);  // renderer raced clock
+        std::cout<<"PASS HUD routing: unbound, live, hitch, freeze, stale, resumed.\n";
+    }
     // Exercise both cards together with exaggerated metadata on the radios' safe area.
     for(const float w:{1280.f,1920.f,2560.f}){
         const float h=w*9.f/16;
@@ -518,6 +535,85 @@ static int check_native_radio(){
         REQUIRE(shapes>int(glyphs.size())*2 && texts<int(glyphs.size()));
 
         REQUIRE(cards.track.labels.size()==3 && cards.track.y+cards.track.h<cards.controls.y);
+        REQUIRE(fm::hud::card_px(w,h)==int(std::lround(h*.020f)));
+        REQUIRE(std::abs(cards.controls.y+cards.controls.h-h*.955f)<.01f);
+        const auto solo=fm::hud::layout(hud,w,h,false,true,measure);
+        REQUIRE(std::abs(solo.track.y+solo.track.h-h*.695f)<.01f);
+        const auto fixed=fm::hud::layout(hud,w,h,true,false,measure);
+        REQUIRE(fixed.controls.y==cards.controls.y && fixed.controls.h==cards.controls.h);
+
+        auto visible=hud;
+        visible.corners.map=fm::WheelHud::shown;
+        const auto map=fm::hud::layout(visible,w,h,true,true,measure);
+        const auto radar=fm::hud::Obstacles(visible.corners,w,h).map;
+        REQUIRE(map.controls.y+map.controls.h<radar.y);
+        REQUIRE(map.controls.w==cards.controls.w && map.controls.h==cards.controls.h);
+        REQUIRE(map.track.h==cards.track.h && map.track.w==cards.track.w);
+        REQUIRE(fm::hud::layout(visible,w,h,false,true,measure).track.y==solo.track.y);
+        visible.corners.gps=fm::WheelHud::shown;
+        REQUIRE(fm::hud::layout(visible,w,h,true,true,measure).controls.y<map.controls.y);
+        visible.corners.map=visible.corners.gps=fm::WheelHud::hidden;
+        visible.corners.scale=1.5f;
+        REQUIRE(fm::hud::layout(visible,w,h,true,true,measure).controls.y==cards.controls.y);
+
+        auto right=hud;right.np_x=.95f;right.np_y=1;
+        right.corners.map=fm::WheelHud::shown;
+        const auto rightCards=fm::hud::layout(right,w,h,false,true,measure);
+        REQUIRE(std::abs(rightCards.track.y+rightCards.track.h-h)<.01f);
+        right.corners.vehicle=fm::WheelHud::shown;
+        const auto shifted=fm::hud::layout(right,w,h,false,true,measure);
+        REQUIRE(shifted.track.y+shifted.track.h<fm::hud::Obstacles(right.corners,w,h).vehicle.y);
+        auto left=hud;left.corners.vehicle=fm::WheelHud::shown;
+        REQUIRE(fm::hud::layout(left,w,h,true,true,measure).controls.y==cards.controls.y);
+        REQUIRE(fm::hud::layout(left,w,h,false,true,measure).track.y==solo.track.y);
+        auto present=corner_visibility([](uint32_t key){
+            if(key==vise::game::joaat32("hud_radar"))return fm::WheelHud::shown;
+            if(key==vise::game::joaat32("hud_stat_info_panel"))return fm::WheelHud::hidden;
+            return fm::WheelHud::unknown;
+        });
+        REQUIRE(present.map==fm::WheelHud::shown && present.gps==fm::WheelHud::unknown &&
+                present.vehicle==fm::WheelHud::hidden);
+        // A host can report no separate HUD slots at all. Enter a car,
+        // open quick-select and release it with the same song still visible.
+        fm::hud::CornerTracker tracker;
+        auto car=hud;
+        car.corners.context=tracker.update(1000,true,false,false,0);
+        REQUIRE(car.corners.radar_space() && !car.corners.name_space());
+        car.corners.context=tracker.update(3000,true,true,true,2800);
+        REQUIRE(car.corners.stats_space() && !car.corners.radar_space());
+        const auto inWheel=fm::hud::layout(car,w,h,true,true,measure);
+        REQUIRE(inWheel.controls.y==cards.controls.y && inWheel.track.y==cards.track.y);
+        REQUIRE(fm::hud::layout(car,w,h,false,true,measure).track.y==solo.track.y);
+        car.corners.context=tracker.update(5200,true,true,false,2800);
+        REQUIRE(car.corners.name_space() && !car.corners.stats_space());
+        const auto released=fm::hud::layout(car,w,h,false,true,measure);
+        // Independently measured upper edge of the left vehicle name at 1440p.
+        REQUIRE(released.track.y+released.track.h<932.f*h/1440.f);
+        REQUIRE(released.track.y+released.track.h>910.f*h/1440.f);
+        REQUIRE(released.track.w==solo.track.w && released.track.h==solo.track.h);
+        car.corners.map=fm::WheelHud::hidden;
+        REQUIRE(fm::hud::layout(car,w,h,false,true,measure).track.y==solo.track.y);
+        car.corners.map=fm::WheelHud::unknown;
+        auto elsewhere=car;elsewhere.np_x=.65f;
+        REQUIRE(fm::hud::layout(elsewhere,w,h,false,true,measure).track.y==solo.track.y);
+        car.corners.context=tracker.update(11201,true,true,false,2800);
+        REQUIRE(car.corners.name_space());
+        car.corners.context=tracker.update(11202,true,true,false,11202);
+        REQUIRE(!car.corners.name_space());
+        REQUIRE(fm::hud::layout(car,w,h,false,true,measure).track.y==solo.track.y);
+        car.corners.context=tracker.update(12000,true,false,false,11999);
+        REQUIRE(car.corners.name_space());
+        car.corners.context=tracker.update(12001,false,false,false,11999);
+        REQUIRE(!car.corners.name_space() && !car.corners.stats_space());
+        car.corners.context=tracker.update(12002,false,false,true,11999);
+        REQUIRE(!car.corners.radar_space() && !car.corners.stats_space());
+        REQUIRE(fm::hud::layout(car,w,h,true,true,measure).controls.y==cards.controls.y);
+        RadarPlacement p;
+        p.parse("[picture]\nhud_scale = 125%\nhud_placement = screen edges\n");
+        REQUIRE(p.scale==1.25f && p.edges);
+        p.parse("hud_scale = 1.5\n");REQUIRE(p.scale==1.5f);
+        p.parse("hud_scale = 125%%\n");REQUIRE(p.scale==1.f);
+        p.parse("hud_scale = nan\n");REQUIRE(p.scale==1.f);
         REQUIRE(cards.track.labels[2].text=="ARTIST" && hud.np_artist=="Artist");
         REQUIRE(cards.controls.labels[1].text=="SKIP" && hud.controls[0].action=="Skip");
         REQUIRE(fm::hud::caption("PTSD (Edit)")=="PTSD (EDIT)");

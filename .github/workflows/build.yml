@@ -29,6 +29,18 @@ jobs:
           cmake -S vise-sdk-src -B build/sdk
           cmake --install build/sdk --prefix "${{ github.workspace }}/sdk-install"
 
+      # The pause handler is compiler-sensitive. Match VISE 0.4.0's VS 2022
+      # toolset in a separate build directory, without changing the mod build.
+      - name: VISE 0.4.0 pause menu compatibility
+        shell: pwsh
+        run: |
+          cmake -S tests -B build/pause -A x64 -T v143 -DGTA6CR_VISE_SOURCE="$env:GITHUB_WORKSPACE/vise-sdk-src"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build/pause --config Release --target gta6cr_vise_pause_contract --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          build/pause/Release/gta6cr_vise_pause_contract.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
       - name: Native Settings widget tests
         run: cargo test --locked --release --target-dir build/rust-tests --manifest-path third_party/radio-native/Cargo.toml
 

@@ -150,6 +150,53 @@ void keycap(const Glyph& g,Rect rect,Text text){
     text(g.x+(g.w-g.tw)*.5f,g.y+(g.h-g.th)*.5f,g.key);
 }
 
+// Original type size and margins. Never scale both panels down just because
+// the user might have a large minimap.
+inline int card_px(float, float h){
+    return std::max(12,int(std::lround(.0200f*h)));
+}
+
+struct Bounds {
+    float x,y,w,h;
+    bool intersects(float left,float top,float width,float height) const {
+        return w>0 && h>0 && left<x+w && left+width>x && top<y+h && top+height>y;
+    }
+};
+
+// Convert the individual HUD footprints to this renderer's viewport.
+// The expanded radar is 832 x 464. The 604-wide transport feed above it
+// is independent of the right-hand vehicle stats in the wheel.
+struct Obstacles {
+    Bounds map{},directions{},nameplate{},vehicle{};
+    Obstacles(const CornerHud& hud,float sw,float sh){
+        const float px=std::min(sw/3840.f,sh/2160.f);
+        const float inset=std::max(0.f,(sw-3840.f*px)*.5f);
+        const float radar=px*std::clamp(hud.scale,.5f,1.5f);
+        const float left=(hud.edges?0.f:inset)+64.f*radar;
+        float top=sh-56.f*radar;
+        if(hud.radar_space()){
+            top-=464.f*radar;
+            map={left,top,832.f*radar,464.f*radar};
+        }
+        if(hud.gps==WheelHud::shown){
+            top-=248.f*px;
+            directions={left,top,1066.f*px,248.f*px};
+        }
+        if(hud.name_space())
+            nameplate={left,top-248.f*px,604.f*px,232.f*px};
+        if(hud.stats_space())
+            vehicle={sw-inset-928.f*px,sh-400.f*px,864.f*px,344.f*px};
+    }
+    float lift(float left,float top,float width,float height,float gap) const {
+        // Bottom to top: clearing the map can put the card into the GPS row.
+        for(const auto& box:{map,directions,nameplate,vehicle}){
+            if(box.intersects(left,top,width,height))
+                top=box.y-height-gap;
+        }
+        return top;
+    }
+};
+
 template<class Measure>
 Cards layout(const OverlayState& s,float sw,float sh,bool controls,bool playing,Measure measure){
     Cards out;
@@ -175,15 +222,20 @@ Cards layout(const OverlayState& s,float sw,float sh,bool controls,bool playing,
     const float em=std::max(1.f,measure(button,"Ag").h);
     const float pad=em*.75f, gap=em*.9f, line=std::max(1.f,std::round(sh/720.f));
     const float safe=sw*.0165f;
+    const float bottom=.955f*sh, clearance=std::max(2.f,std::round(.006f*sh));
+    const Obstacles obstacles(s.corners,sw,sh);
+    const float column=sw*.315f;
     auto& c=out.controls;
     if(controls && !s.controls.empty()){
-        const auto head=fit(heading,s.controls_title,sw*.45f);
-        const float row=em*1.78f, top=head.height+pad*1.55f, size=em*1.52f;
+        const auto head=fit(heading,s.controls_title,column-2*pad);
+        const float top=head.height+pad*1.55f, endPad=pad*.55f;
+        float row=em*1.78f;
+        const float size=em*1.52f;
         float left=0,right=0;
         struct Line { Label action; float width=0; std::vector<Glyph> icons; std::vector<Label> joins; };
         std::vector<Line> lines;
         for(const auto& hint:s.controls){
-            Line line{fit(body,caption(hint.action),sw*.18f,.94f)};
+            Line line{};
             auto join=[&](const char* t){
                 auto op=fit(body,t,em,.78f);
                 op.x=line.width+em*.12f;
@@ -210,13 +262,25 @@ Cards layout(const OverlayState& s,float sw,float sh,bool controls,bool playing,
                     join(j==plus?"+":"/");i=j+3;
                 }
             }
-            left=std::max(left,line.action.width);
             right=std::max(right,line.width);
             lines.push_back(std::move(line));
         }
+        const float textLimit=std::min(sw*.18f,std::max(2*em,column-2*pad-gap-right));
+        for(size_t i=0;i<lines.size();++i){
+            lines[i].action=fit(body,caption(s.controls[i].action),textLimit,.94f);
+            left=std::max(left,lines[i].action.width);
+        }
         c.w=std::ceil(2*pad+std::max(head.width,left+gap+right));
-        c.h=std::ceil(top+row*lines.size()+pad*.55f);
-        c.x=safe;c.y=.955f*sh-c.h;
+        c.h=std::ceil(top+row*lines.size()+endPad);
+        c.x=safe;c.y=obstacles.lift(safe,bottom-c.h,c.w,c.h,clearance);
+        if(c.y<0){
+            // Only when a real collision would push the header off screen,
+            // collapse row whitespace, keeping the same type and width.
+            const float available=std::floor(c.y+c.h);
+            row=std::min(row,(available-top-endPad)/float(lines.size()));
+            c.h=available;
+            c.y=0;
+        }
         c.panel(head,pad,line);
         float y=top;
         for(auto& group:lines){
@@ -224,6 +288,11 @@ Cards layout(const OverlayState& s,float sw,float sh,bool controls,bool playing,
             const float mid=y+.5f*row,x=c.w-pad-group.width;
             c.label(group.action,pad,mid);
             for(auto& g:group.icons){
+                if(g.h>row){
+                    const float actual=row-1;
+                    if(g.image){g.x+=(g.w-actual)*.5f;g.w=actual;}
+                    g.h=actual;
+                }
                 g.x+=x;g.y=mid-g.h*.5f;
                 c.glyphs.push_back(std::move(g));
             }
@@ -233,17 +302,31 @@ Cards layout(const OverlayState& s,float sw,float sh,bool controls,bool playing,
     }
     if(playing){
         auto& n=out.track;
-        const float limit=sw*.36f;
+        const float nx=std::isfinite(s.np_x)?s.np_x:.0165f;
+        const float ny=std::isfinite(s.np_y)?s.np_y:.695f;
+        // Preserve the full-size card. Only shorten unusually long labels
+        // that would extend into the active wheel's centre column.
+        const float limit=c.h && nx<.30f ? std::max(em,sw*(.333f-std::max(nx,0.f))-2*pad) : sw*.36f;
         auto head=fit(heading,"NOW PLAYING",limit);
         auto song=fit(title,caption(s.np_title),limit);
         auto artist=fit(body,caption(s.np_artist),limit,.83f);
         const float top=head.height+pad*1.65f;
         n.w=std::ceil(std::max({sw*.19f,2*pad+std::max({head.width,song.width,artist.width})}));
         n.h=std::ceil(top+song.height+(artist.text.empty()?0:artist.height+.13f*em)+pad*.8f);
-        n.x=std::clamp(sw*s.np_x,0.f,std::max(0.f,sw-n.w));
-        n.y=std::clamp(sh*s.np_y-n.h,0.f,std::max(0.f,sh-n.h));
-        if(c.h && n.x<c.x+c.w && n.y+n.h+pad>c.y && n.y<c.y+c.h)
-            n.y=std::max(0.f,c.y-pad-n.h);
+        n.x=std::clamp(sw*nx,0.f,std::max(0.f,sw-n.w));
+        const float preferred=std::clamp(sh*ny-n.h,0.f,std::max(0.f,sh-n.h));
+        n.y=obstacles.lift(n.x,preferred,n.w,n.h,clearance);
+        const Bounds legend{c.x,c.y,c.w,c.h};
+        if(legend.intersects(n.x,n.y,n.w,n.h))
+            n.y=obstacles.lift(n.x,c.y-pad-n.h,n.w,n.h,clearance);
+        if(n.y<0){
+            // No vertical slot (e.g. max radar + eleven bindings). Keep
+            // the type size and avoid clipping either panel off the screen.
+            n.x=std::min(sw-n.w,pad+std::max({c.x+c.w,obstacles.map.x+obstacles.map.w,
+                                            obstacles.directions.x+obstacles.directions.w,
+                                            obstacles.nameplate.x+obstacles.nameplate.w}));
+            n.y=std::max(sh*.48f,std::min(preferred,sh-n.h));
+        }
         n.panel(head,pad,line);
         n.label(song,pad,top+song.height*.5f);
         if(!artist.text.empty())n.label(artist,pad,top+song.height+.13f*em+artist.height*.5f);

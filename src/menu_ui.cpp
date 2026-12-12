@@ -8,6 +8,8 @@
 #include <sstream>
 #include <string_view>
 namespace fm::menu {
+static const std::string youtube_access =
+    "Videos and playlists must be public or unlisted. Private links won't play.";
 static const char *groups[] = {"Playback & volume", "Music sources", "World radios", "Wheel & appearance", "Controls"};
 struct Binding {
     const char *label, *key, *pad;
@@ -899,7 +901,7 @@ View Menu::view(unsigned long long now) const {
              : page==6 ? url : "";
     if (page==6 && act.link_status) {
         const auto status=act.link_status(url);
-        if (status=="Failed") v.note="Could not play this link. Check that it is public, then try again.";
+        if (status=="Failed") v.note="Could not play this link.\n\n"+youtube_access;
         else if (status=="No free slot") v.note="Remove an unused source and restart the game.";
         else v.note=status=="Ready" ? "Ready to play." : "Checking this link.";
     }
@@ -926,7 +928,10 @@ View Menu::view(unsigned long long now) const {
         v.detail=local_path;
         v.note="To restore it, move it from removed-music back to the music folder.";
     }
-    if (page==2 && !r.empty() && r[v.selected].id!="add") {
+    if (page==2 && !r.empty() && r[v.selected].id=="add") {
+        v.description="Copy a video or playlist link, then select this option to add it.";
+        v.note=youtube_access;
+    } else if (page==2 && !r.empty()) {
         const auto &item=r[v.selected];
         v.description=item.value.empty() ? item.label : item.value+": "+item.label;
     }
@@ -934,7 +939,10 @@ View Menu::view(unsigned long long now) const {
         const auto &id = r[v.selected].id;
         const bool binding = id.starts_with('@');
         if (id=="@files") v.description="Browse songs, remove a song or open the music folder.";
-        if (id=="@links") v.description="View, add or remove YouTube and YouTube Music links.";
+        if (id=="@links") {
+            v.description="View, add or remove YouTube and YouTube Music links.";
+            v.note=youtube_access;
+        }
         if (auto f = field(binding ? id.substr(1) : id)) {
             v.description=f->description;
             v.note=f->note;

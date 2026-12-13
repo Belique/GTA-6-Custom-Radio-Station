@@ -375,10 +375,14 @@ static vise_status_t __cdecl shim_invoke_native(void *, uint64_t hash, vise_nati
     }
 
     // COPIA INMEDIATA: el buffer de ViceHook es efimero y no reentrante.
+    // El SDK lee los returns empaquetados dos u32 por slot (lo = r1<<32|r0,
+    // hi = r3<<32|r2), asi que se empaqueta aqui en vez de cero-extender.
     if (c->size >= 272u + 4u * 8u) { // sizeof(vise_native_ctx_v1) = 304
-        for (int i = 0; i < 4; ++i)
-            c->returns[i] = (uint64_t)rets[i]; // 4xu32 -> u64 cero-extendido
-        c->return_count = VISE_NATIVE_MAX_RETURNS;
+        c->returns[0] = (uint64_t)rets[0] | ((uint64_t)rets[1] << 32);
+        c->returns[1] = (uint64_t)rets[2] | ((uint64_t)rets[3] << 32);
+        c->returns[2] = 0u;
+        c->returns[3] = 0u;
+        c->return_count = 2u;
     } else {
         c->return_count = 0u;
     }

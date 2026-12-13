@@ -2580,7 +2580,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 {
     const vise::Host api(host);
     if (const auto status = api.check(); status != VISE_OK) return status;
-    if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.7.2", "based on GTA6-FM by mastersword64"); status != VISE_OK)
+    if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.7.3", "based on GTA6-FM by mastersword64"); status != VISE_OK)
         return status;
     const std::wstring mdir = module_dir();
     wchar_t exe[4096]{};
@@ -2815,7 +2815,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         g_tick_registered = true;
         // The wheel-open prompt is also an input signal when station text is borrowed.
         if (g_cfg.wheel_mode) fm::text_hook_install(&logf,kTemplateLabel);
-        fm::pause_row::install(&logf,g_menu.act);
+        fm::pause_row::install(&logf,g_menu.act,host);
         logf("custom-radio: ready. %s", g_cfg.wheel_mode ? "Pick Custom on the radio wheel in a vehicle."
                                    : g_cfg.radio_off_mode ? "Set the radio wheel to OFF in a vehicle to hear Custom."
                                    : (g_cfg.key_toggle || g_cfg.pad_toggle) ? "In a vehicle use your assigned toggle."

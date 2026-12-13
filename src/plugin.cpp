@@ -187,6 +187,8 @@ struct Config {
     bool apple_music = GTA6CR_APPLE_MUSIC != 0;       // "Apple Music" source on Custom
     std::string apple_music_player = "auto";
     bool apple_music_launch = true;
+    bool tidal = true;                                // "TIDAL" source on Custom
+    bool tidal_launch = true;                         // start the TIDAL app when its source is selected
     float spotify_boost = 0.0f;                       // dB on top of Spotify's automatic level
     float music_boost = 6.0f;                         // dB on Custom heard through the game (game_sound=1)
     bool level_songs = true;                          // even out how loud songs are (ReplayGain / measured)
@@ -404,6 +406,12 @@ const char kDefaultIni[] =
     "apple_music_launch=1\n"
 #endif
     ";\n"
+    "; TIDAL: a \"TIDAL\" source that steers the TIDAL app the same way (no web player).\n"
+    "; TIDAL's audio plays through the game like Spotify's (recorded from the app).\n"
+    "tidal=1\n"
+    "; 1 = start the TIDAL app when you pick the TIDAL source and no player is open\n"
+    "tidal_launch=1\n"
+    ";\n"
     "; With the Spotify app and game_sound=1, Spotify is heard through the game like your music (the app\n"
     "; itself is turned almost silent meanwhile) and brought to a normal music level automatically.\n"
     "; spotify_boost: extra loudness in dB on top of that (e.g. 3 = louder, -3 = quieter)\n"
@@ -605,6 +613,8 @@ Config parse_config(const std::string& text)
         else if (k == "WORLD_SHARE") c.world_share = atoi(v.c_str());
         else if (k == "SPOTIFY_BOOST") c.spotify_boost = (float)atof(v.c_str());
         else if (k == "APPLE_MUSIC_LAUNCH") c.apple_music_launch = atoi(v.c_str()) != 0;
+        else if (k == "TIDAL") c.tidal = atoi(v.c_str()) != 0;
+        else if (k == "TIDAL_LAUNCH") c.tidal_launch = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_DOWNLOAD") c.yt_auto_download = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_UPDATE") c.yt_auto_update = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_CACHE_MB") c.yt_cache_mb = atoi(v.c_str());
@@ -1564,9 +1574,10 @@ std::vector<YtAdded> g_yt_added;       // read by the YouTube thread, added to C
 int g_yt_reading = 0;                  // links being read
 
 static int g_spotify_station = -1; // tick-owned, retained when hidden; never identify by display name
-// Library sources cannot occupy the dedicated Spotify slot or the Local Music fallback.
+static int g_tidal_station = -1;   // same for the TIDAL source
+// Library sources cannot occupy the dedicated Spotify / TIDAL slots or the Local Music fallback.
 static size_t library_slot_limit() {
-    return fm::RadioEngine::kMaxStations-(g_spotify_station<0 ? 1 : 0)-(g_has_local ? 0 : 1);
+    return fm::RadioEngine::kMaxStations-(g_spotify_station<0 ? 1 : 0)-(g_tidal_station<0 ? 1 : 0)-(g_has_local ? 0 : 1);
 }
 bool can_add_nonlocal_source()
 {
@@ -2664,6 +2675,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         am.media = 2;
         stations.push_back(std::move(am));
     }
+    g_tidal_station = -1;
+    if (g_cfg.tidal) {
+        g_tidal_station = (int)stations.size();
+        fm::Station td;
+        td.name = L"TIDAL";
+        td.media = 3;
+        stations.push_back(std::move(td));
+    }
     write_text_if_missing(dir + L"\\youtube.txt", kDefaultYoutube);
     std::vector<std::string> yt_urls;
     std::vector<int> yt_station;
@@ -2741,7 +2760,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     source_ids.fill({});
     for(size_t i=0;i<stations.size();++i){
         const auto& s=stations[i];
-        if(s.media)source_ids[i]=s.media==1?"spotify":"apple";
+        if(s.media)source_ids[i]=s.media==1?"spotify":s.media==2?"apple":"tidal";
         else if(s.url.empty())source_ids[i]="local";
         else if(s.url.starts_with("plex:")){
             const auto name=s.url.substr(5);
@@ -2773,7 +2792,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         sc.launch = g_cfg.spotify_launch;
         sc.apple_player = g_cfg.apple_music_player;
         sc.apple_launch = g_cfg.apple_music_launch;
-        fm::spotify_set_available(g_cfg.spotify, g_cfg.apple_music);
+        sc.tidal_launch = g_cfg.tidal_launch;
+        fm::spotify_set_available(g_cfg.spotify, g_cfg.apple_music, g_cfg.tidal);
         fm::spotify_start(&logf, sc);
         fm::spotcap_set_boost_db(g_cfg.spotify_boost);
         fm::game_feed_set_boost_db(g_cfg.music_boost);

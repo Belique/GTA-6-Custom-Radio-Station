@@ -25,7 +25,7 @@ struct Station {
     std::wstring name;   // shown in the log
     std::string  url;    // empty = local music station
     bool youtube = false;   // url is a YouTube / YouTube Music link (songs come from set_tracks)
-    int  media = 0;         // 1 = Spotify, 2 = Apple Music: an app / web player steered through Windows' media controls
+    int  media = 0;         // 1 = Spotify, 2 = Apple Music, 3 = TIDAL: an app / web player steered through Windows' media controls
 };
 
 struct NowPlaying {

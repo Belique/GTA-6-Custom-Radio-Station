@@ -53,6 +53,7 @@ constexpr Placement settings_order[]={
     {"spotify_player",advanced_tab,"Spotify","Player"},
     {"spotify_launch",advanced_tab,"Spotify","Open Spotify if closed"},
     {"spotify_boost",advanced_tab,"Spotify","Spotify boost"},
+    {"tidal_launch",advanced_tab,"TIDAL","Open TIDAL if closed"},
 
     {"pad_pause",advanced_tab,pad_section,"Play / pause"},
     {"pad_next_track",advanced_tab,pad_section,"Next song","pad_wheel_next_track"},

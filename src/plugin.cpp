@@ -189,6 +189,7 @@ struct Config {
     bool apple_music_launch = true;
     bool tidal = true;                                // "TIDAL" source on Custom
     bool tidal_launch = true;                         // start the TIDAL app when its source is selected
+    bool hide_uninstalled = true;                     // a source whose app is missing stays hidden (Spotify, TIDAL)
     float spotify_boost = 0.0f;                       // dB on top of Spotify's automatic level
     float music_boost = 6.0f;                         // dB on Custom heard through the game (game_sound=1)
     bool level_songs = true;                          // even out how loud songs are (ReplayGain / measured)
@@ -412,6 +413,10 @@ const char kDefaultIni[] =
     "; 1 = start the TIDAL app when you pick the TIDAL source and no player is open\n"
     "tidal_launch=1\n"
     ";\n"
+    "; hide_uninstalled: 1 = a streaming source only appears when its app is installed on this PC\n"
+    "; (Spotify and TIDAL are checked; Apple Music is not). 0 = show every source you enabled.\n"
+    "hide_uninstalled=1\n"
+    ";\n"
     "; With the Spotify app and game_sound=1, Spotify is heard through the game like your music (the app\n"
     "; itself is turned almost silent meanwhile) and brought to a normal music level automatically.\n"
     "; spotify_boost: extra loudness in dB on top of that (e.g. 3 = louder, -3 = quieter)\n"
@@ -615,6 +620,7 @@ Config parse_config(const std::string& text)
         else if (k == "APPLE_MUSIC_LAUNCH") c.apple_music_launch = atoi(v.c_str()) != 0;
         else if (k == "TIDAL") c.tidal = atoi(v.c_str()) != 0;
         else if (k == "TIDAL_LAUNCH") c.tidal_launch = atoi(v.c_str()) != 0;
+        else if (k == "HIDE_UNINSTALLED") c.hide_uninstalled = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_DOWNLOAD") c.yt_auto_download = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_UPDATE") c.yt_auto_update = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_CACHE_MB") c.yt_cache_mb = atoi(v.c_str());
@@ -2661,8 +2667,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     std::vector<fm::Station> stations;
     if (!files.empty()) stations.push_back({L"Local Music", ""});
     g_has_local = !files.empty();
+    // hide_uninstalled: a streaming source only appears when its app is installed (Spotify and
+    // TIDAL register a URL protocol on install; the known install folders are the fallback).
+    const bool spotify_on = g_cfg.spotify && (!g_cfg.hide_uninstalled || fm::streaming_app_installed(1));
+    const bool tidal_on = g_cfg.tidal && (!g_cfg.hide_uninstalled || fm::streaming_app_installed(3));
+    if (g_cfg.spotify && !spotify_on) logf("custom-radio: Spotify is not installed; its source stays hidden");
+    if (g_cfg.tidal && !tidal_on) logf("custom-radio: TIDAL is not installed; its source stays hidden");
     g_spotify_station = -1;
-    if (g_cfg.spotify) {
+    if (spotify_on) {
         g_spotify_station = (int)stations.size();
         fm::Station sp;
         sp.name = L"Spotify";
@@ -2676,7 +2688,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         stations.push_back(std::move(am));
     }
     g_tidal_station = -1;
-    if (g_cfg.tidal) {
+    if (tidal_on) {
         g_tidal_station = (int)stations.size();
         fm::Station td;
         td.name = L"TIDAL";
@@ -2793,7 +2805,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         sc.apple_player = g_cfg.apple_music_player;
         sc.apple_launch = g_cfg.apple_music_launch;
         sc.tidal_launch = g_cfg.tidal_launch;
-        fm::spotify_set_available(g_cfg.spotify, g_cfg.apple_music, g_cfg.tidal);
+        fm::spotify_set_available(spotify_on, g_cfg.apple_music, tidal_on);
         fm::spotify_start(&logf, sc);
         fm::spotcap_set_boost_db(g_cfg.spotify_boost);
         fm::game_feed_set_boost_db(g_cfg.music_boost);

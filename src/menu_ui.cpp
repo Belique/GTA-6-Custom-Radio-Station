@@ -261,6 +261,7 @@ bool Menu::show_field(const Field &f, Tier tier) const {
         if (f.key == "spotify_boost") return audio_path() == AudioPath::game && upper(get("spotify_player")) != "BROWSER"
             && !opened_without_spotify_capture;
     }
+    if (f.key == "hide_uninstalled") return get("spotify") == "1" || get("tidal") == "1";
     if (f.key == "pad_wheel_vol_up" || f.key == "pad_wheel_vol_down" || f.key == "volume_step")
         return get("wheel_volume") == "1";
     if (f.key == "key_toggle" || f.key == "pad_toggle") return upper(get("mode")) != "RADIO_OFF";

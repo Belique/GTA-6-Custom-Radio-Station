@@ -11,6 +11,7 @@
 #include <mmdeviceapi.h>
 #include <psapi.h>
 #include <shellapi.h>
+#include <winreg.h>
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -818,6 +819,39 @@ void spotify_set_available(bool spotify, bool apple, bool tidal)
     }
     g_service_cv.notify_one();
 }
+
+namespace {
+bool (*g_app_installed_probe)(int) = nullptr;
+
+bool protocol_registered(const wchar_t *protocol)
+{
+    HKEY key = nullptr;
+    const std::wstring path = std::wstring(protocol) + L"\\shell\\open\\command";
+    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, path.c_str(), 0, KEY_READ, &key) != ERROR_SUCCESS) return false;
+    RegCloseKey(key);
+    return true;
+}
+
+bool file_installed(const wchar_t *env_var, const wchar_t *relative)
+{
+    wchar_t base[MAX_PATH]{};
+    if (!GetEnvironmentVariableW(env_var, base, MAX_PATH)) return false;
+    const DWORD attrs = GetFileAttributesW((std::wstring(base) + L"\\" + relative).c_str());
+    return attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+} // namespace
+
+bool streaming_app_installed(int target)
+{
+    if (g_app_installed_probe) return g_app_installed_probe(target);
+    // Both apps register their URL protocol on install; the known install folders are a fallback
+    // (Store builds keep their files elsewhere but still register the protocol).
+    if (target == 1) return protocol_registered(L"spotify") || file_installed(L"APPDATA", L"Spotify\\Spotify.exe");
+    if (target == 3) return protocol_registered(L"tidal") || file_installed(L"LOCALAPPDATA", L"TIDAL\\TIDAL.exe");
+    return false;
+}
+
+void set_app_installed_probe(bool (*probe)(int)) { g_app_installed_probe = probe; }
 
 void spotify_set_preferences(const std::string& player, bool launch) { g_selection.preferences(player, launch); }
 void spotify_set_tidal_launch(bool launch) { g_selection.tidal_preferences("auto", launch); }

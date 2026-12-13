@@ -126,3 +126,6 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `apple_music` | INI only | `0` | Adds Apple Music if the mod was built with experimental support. Not available in the standard build. |
 | `apple_music_player` | INI only | `auto` | Chooses which Apple Music app or web session to control. Experimental builds also support `window` for window-title metadata. |
 | `apple_music_launch` | INI only | `1` | Opens Apple Music when its source is selected and no player is open. |
+| `tidal` | Settings | `1` | Adds TIDAL to Custom Radio's sources. The desktop app plays through the game like Spotify does (no web player). Changes the source list when saved. |
+| `tidal_launch` | Advanced | `1` | Starts the closed TIDAL desktop app when you request playback. Used the next time you select TIDAL. |
+| `hide_uninstalled` | Settings | `1` | Hides streaming sources whose app is not installed on this PC (Spotify and TIDAL are checked; Apple Music is not). 0 = show every source you enabled. |

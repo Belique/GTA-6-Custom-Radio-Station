@@ -1,5 +1,7 @@
 static std::string preflight_spotify_option(const std::string &key, const std::string &value) {
     if (key == "tidal") {
+        if (value == "1" && g_cfg.hide_uninstalled && !fm::streaming_app_installed(3))
+            return "TIDAL is not installed, so its source stays hidden.";
         if (value == "1" && g_tidal_station < 0 && g_engine.station_count() >= fm::RadioEngine::kMaxStations - (g_has_local ? 0 : 1))
             return "No room for TIDAL. Remove an unused source and restart the game.";
         if (value == "0" && g_tidal_station >= 0 && !g_engine.station_off(g_tidal_station) &&
@@ -8,6 +10,8 @@ static std::string preflight_spotify_option(const std::string &key, const std::s
         return {};
     }
     if (key != "spotify") return {};
+    if (value == "1" && g_cfg.hide_uninstalled && !fm::streaming_app_installed(1))
+        return "Spotify is not installed, so its source stays hidden.";
     if (value == "1" && g_spotify_station < 0 && g_engine.station_count() >= fm::RadioEngine::kMaxStations - (g_has_local ? 0 : 1))
         return "No room for Spotify. Remove an unused source and restart the game.";
     if (value == "0" && g_spotify_station >= 0 && !g_engine.station_off(g_spotify_station) &&

@@ -34,6 +34,10 @@ void spotify_start(LogFn log, const SpotifyConfig& cfg);
 void spotify_stop();
 void spotify_window_closed(); // ask the controller or helper to release its mixer leases
 void spotify_set_available(bool spotify, bool apple, bool tidal);
+// Is the streaming app installed on this PC? (1 = Spotify, 3 = TIDAL.) The menu and startup use
+// this to hide a source that can never play. Tests swap in a stub with set_app_installed_probe.
+bool streaming_app_installed(int target);
+void set_app_installed_probe(bool (*probe)(int target)); // nullptr restores the real check
 void spotify_set_preferences(const std::string& player, bool launch);
 void spotify_set_tidal_launch(bool launch);  // live TIDAL "open if closed" edit (applies to the next activation)
 

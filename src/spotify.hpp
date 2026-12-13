@@ -15,12 +15,12 @@ using LogFn = void (*)(const char* fmt, ...);
 struct SpotifyConfig {
     std::string player = "auto";   // Spotify: auto | app | browser
     bool launch = true;            // start the Spotify app if no player is open
-    std::string apple_player = "auto";   // Apple Music: auto | app | browser
+    std::string apple_player = "auto";   // Apple Music: auto | app | browser | window
     bool apple_launch = true;
 };
 
 struct SpotifyState {
-    bool desktop_spotify = false;  // the selected SMTC session belongs to the capturable desktop app
+    bool desktop_app = false;      // the selected session belongs to a capturable desktop app (Spotify or Apple Music)
     bool found = false;            // a player session is open
     bool playing = false;
     std::string title, artist;
@@ -34,6 +34,7 @@ void spotify_stop();
 void spotify_window_closed(); // ask the controller or helper to release its mixer leases
 void spotify_set_available(bool spotify, bool apple);
 void spotify_set_preferences(const std::string& player, bool launch);
+void spotify_set_apple_preferences(const std::string& player, bool launch);
 
 // Called by the engine while Spotify is Custom's source.
 // Which app is Custom's source: 0 = none (the last one is paused, volume restored), 1 = Spotify,

@@ -70,7 +70,7 @@ static std::string cache_warning(const Field &f, const std::string &value) {
 }
 static std::string number(double n);
 static std::string effective_number(const Field &f,const std::string &value) {
-    if (f.key!="music_boost" && f.key!="spotify_boost" &&
+    if (f.key!="music_boost" && f.key!="spotify_boost" && f.key!="apple_music_boost" &&
         f.key!="scrub_step_seconds" && f.key!="volume_step" &&
         f.key!="level_target" && f.key!="now_playing_seconds") return value;
     char *end=nullptr;
@@ -94,7 +94,7 @@ static std::string unit(const Field &f) {
     const auto &k = f.key;
     if (k == "volume" || k == "game_radio_volume" || k == "world_share" || k == "volume_step")
         return "%";
-    if (k == "music_boost" || k == "spotify_boost")
+    if (k == "music_boost" || k == "spotify_boost" || k == "apple_music_boost")
         return " dB";
     if (k == "outside_range" || k == "radio_range")
         return " m";
@@ -206,6 +206,8 @@ static std::string choice_name(std::string s) {
         return "Desktop app";
     if (s == "browser")
         return "Web player";
+    if (s == "window")
+        return "App window";
     if (s == "track")
         return "Per track";
     if (s == "album")
@@ -261,6 +263,12 @@ bool Menu::show_field(const Field &f, Tier tier) const {
         if (f.key == "spotify_boost") return audio_path() == AudioPath::game && upper(get("spotify_player")) != "BROWSER"
             && !opened_without_spotify_capture;
     }
+    if (f.key == "apple_music_player" || f.key == "apple_music_launch" || f.key == "apple_music_boost") {
+        if (get("apple_music") != "1") return false;
+        if (f.key == "apple_music_launch") return upper(get("apple_music_player")) != "BROWSER";
+        if (f.key == "apple_music_boost") return audio_path() == AudioPath::game && upper(get("apple_music_player")) != "BROWSER"
+            && !opened_without_apple_capture;
+    }
     if (f.key == "pad_wheel_vol_up" || f.key == "pad_wheel_vol_down" || f.key == "volume_step")
         return get("wheel_volume") == "1";
     if (f.key == "key_toggle" || f.key == "pad_toggle") return upper(get("mode")) != "RADIO_OFF";
@@ -296,6 +304,7 @@ void Menu::open() {
     // an option under the cursor mid-session. Reopening refreshes capabilities.
     opened_audio = act.audio ? act.audio() : AudioPath::game;
     opened_without_spotify_capture = act.spotify_capture_failed && act.spotify_capture_failed();
+    opened_without_apple_capture = act.apple_capture_failed && act.apple_capture_failed();
     group=groups[playback_tab];
     category_index=playback_tab;
     go(4);

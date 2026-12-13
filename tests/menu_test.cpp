@@ -165,7 +165,7 @@ int main(int argc, char **argv) {
     T(field("radio_clock")->label=="Radio Clock" && field("radio_clock")->def=="1");
     T(field("pause_when_unfocused")->label=="Pause when unfocused" && field("pause_when_unfocused")->def=="0");
     T(values(cfg).at("radio_clock")=="1" && values(cfg).at("pause_when_unfocused")=="0");
-    T(keys.size() == 87 && !keys.count("pad_scrub_hold"));
+    T(keys.size() == 88 && !keys.count("pad_scrub_hold"));
     T(keys.count("key_add_youtube") == 0 && keys.count("pad_add_youtube") == 0);
     T(field("now_playing") && field("now_playing")->def == "1" && valid(*field("now_playing"), "2"));
     T(field("now_playing_x")->tier == Tier::ini && field("now_playing_y")->tier == Tier::ini);
@@ -173,18 +173,18 @@ int main(int argc, char **argv) {
                           "car_muffle", "play_from_radios", "radio_range", "radio_volume", "spatial_sound", "mode",
                           "game_sound", "media_slider", "station_icon", "youtube_auto_update", "custom_logo"})
         T(field(k) && field(k)->tier == Tier::ini);
-    for (const char *k : {"level_mode", "level_target", "music_boost", "spotify_player", "spotify_boost", "volume_step",
+    for (const char *k : {"level_mode", "level_target", "music_boost", "spotify_player", "spotify_boost",
+                          "apple_music_player", "apple_music_launch", "apple_music_boost", "volume_step",
                           "youtube_cache_mb", "key_toggle"})
         T(field(k) && field(k)->tier == Tier::advanced);
-    for (const char *k : {"volume", "shuffle", "world_genre", "world_share", "key_pause", "pad_pause", "wheel_volume"})
+    for (const char *k : {"volume", "shuffle", "world_genre", "world_share", "key_pause", "pad_pause", "wheel_volume", "apple_music"})
         T(field(k) && field(k)->tier == Tier::regular);
     const auto packaged = values(cfg);
     for (auto &kv : packaged)
         T(keys.count(kv.first));
-    // The remaining catalog keys are unshipped compatibility settings or build-gated Apple Music settings.
+    // The remaining catalog keys are unshipped compatibility settings.
     for (const auto &key : keys)
-        T(packaged.count(key) || key == "media_slider" || key == "speaker_bar_x" || key == "speaker_bar_y" ||
-          key == "apple_music" || key == "apple_music_player" || key == "apple_music_launch");
+        T(packaged.count(key) || key == "media_slider" || key == "speaker_bar_x" || key == "speaker_bar_y");
     T(!field("key_menu") && !field("pad_menu"));
     T(!packaged.count("key_menu") && !packaged.count("pad_menu"));
     T(!valid(*field("volume"), "nan"));

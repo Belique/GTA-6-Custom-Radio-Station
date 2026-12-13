@@ -3,7 +3,7 @@
 #include "mixer_session.hpp"
 #include <map>
 #include <wrl/client.h>
-#include "apple_uia.hpp"
+#include "apple_music.hpp"
 #include "spotify_capture.hpp"
 
 #include <windows.h>
@@ -71,12 +71,7 @@ std::wstring lower(std::wstring s)
 }
 
 bool is_spotify_app(const std::wstring& aumid) { return lower(aumid).find(L"spotify") != std::wstring::npos; }
-bool is_apple_app(const std::wstring& aumid)
-{
-    const std::wstring a = lower(aumid);
-    return a.find(L"applemusic") != std::wstring::npos || a.find(L"itunes") != std::wstring::npos;
-}
-bool is_app(int target, const std::wstring& aumid) { return target == 1 ? is_spotify_app(aumid) : is_apple_app(aumid); }
+bool is_app(int target, const std::wstring& aumid) { return target == 1 ? is_spotify_app(aumid) : apple_is_app(aumid); }
 
 bool is_browser(const std::wstring& aumid)
 {
@@ -94,7 +89,7 @@ std::vector<std::wstring> mixer_names(const std::wstring& aumid)
 {
     const std::wstring a = lower(aumid);
     if (is_spotify_app(a)) return {L"spotify.exe"};
-    if (is_apple_app(a)) return {L"applemusic.exe", L"itunes.exe"};
+    if (apple_is_app(a)) return apple_mixer_names();
     if (a.find(L"msedge") != std::wstring::npos) return {L"msedge.exe"};
     if (a.find(L"firefox") != std::wstring::npos || a.find(L"308046b0af4a39cb") != std::wstring::npos) return {L"firefox.exe"};
     if (a.find(L"opera") != std::wstring::npos) return {L"opera.exe"};
@@ -230,8 +225,7 @@ GlobalSystemMediaTransportControlsSession pick(GlobalSystemMediaTransportControl
 void launch_app(int target)
 {
     if (target == 1) ShellExecuteW(nullptr, L"open", L"spotify:", nullptr, nullptr, SW_SHOWMINNOACTIVE);
-    else ShellExecuteW(nullptr, L"open", L"explorer.exe", L"shell:AppsFolder\\AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", nullptr,
-                       SW_SHOWMINNOACTIVE);
+    else apple_launch_app();
 }
 
 bool start_helper();
@@ -242,138 +236,9 @@ void queue(LONG c)
     g_cmds.push_back(c);
 }
 
-// One step of steering the Apple Music app through its window (see apple_uia.hpp).
-struct AppleApp {
-    bool on = false;              // the window reader is steering the app
-    AppleUiaState ua;
-    bool have = false;
-    ULONGLONG next_poll = 0, next_press = 0;
-    int pending = -1, presses = 0;
-    float applied_vol = -1.f;
-    bool last_want = false, first = true;
-    std::wstring key;
-    unsigned song_id = 0;
-    double base_pos = 0;
-    ULONGLONG base_tick = 0;
-    bool logged_missing = false, said_shuffle = false;
-};
-
-void apple_leave(AppleApp& a, MixerSessions& mixer)
-{
-    if (!a.on) return;
-    if (a.have && a.ua.known_play && a.ua.playing) apple_uia_play_pause();
-    mixer.release_later();
-    apple_uia_reset();
-    const unsigned id = a.song_id;
-    a = AppleApp{};
-    a.song_id = id;
-}
-
-void apple_step(AppleApp& a, GlobalSystemMediaTransportControlsSessionManager const& mgr, MixerSessions& mixer)
-{
-    const ULONGLONG now = GetTickCount64();
-    if (!a.on) {
-        a.on = true;
-        L("media: Apple Music: steering the app through its window");
-    }
-    if (now >= a.next_poll) {
-        a.next_poll = now + 250;
-        a.have = apple_uia_poll(a.ua);
-    }
-    if (!a.have) {
-        if (!a.logged_missing) {
-            a.logged_missing = true;
-            L("media: Apple Music is running but its player bar wasn't found yet (open the app's window once)");
-        }
-        std::lock_guard<std::mutex> lk(g_mu);
-        g_state.target = 2;
-        g_state.found = false;
-        g_cmds.clear();
-        return;
-    }
-    a.logged_missing = false;
-
-    // Commands from the game.
-    std::deque<LONG> cmds;
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        cmds.swap(g_cmds);
-    }
-    for (const LONG c : cmds) {
-        if (c == kCmdNext) apple_uia_next();
-        else if (c == kCmdPrev) apple_uia_prev();
-        else if (!a.said_shuffle) { a.said_shuffle = true; L("media: shuffle isn't available for the Apple Music app (use its own shuffle)"); }
-        a.next_poll = 0;
-    }
-
-    // Play / pause with the game, the car and the radio. Pressed until the app agrees (a few tries).
-    const bool want = g_want_play.load();
-    if (a.first || want != a.last_want) {
-        a.first = false;
-        if (!want) {
-            mixer.release_later();
-            a.applied_vol = -1.f;
-        }
-        a.last_want = want;
-        a.pending = want ? 1 : 0;
-        a.presses = 0;
-    }
-    if (a.pending >= 0 && a.ua.has_song) {
-        if (a.ua.known_play) {
-            if (a.ua.playing == (a.pending == 1)) a.pending = -1;
-            else if (now >= a.next_press && a.presses < 3) {
-                apple_uia_play_pause();
-                ++a.presses;
-                a.next_press = now + 1500;
-                a.next_poll = now + 400;
-            }
-        } else {
-            // The button's name isn't English: use Windows' media controls for this one.
-            try {
-                for (auto const& s : mgr.GetSessions())
-                    if (is_apple_app(std::wstring{s.SourceAppUserModelId()})) {
-                        if (a.pending == 1) s.TryPlayAsync().get(); else s.TryPauseAsync().get();
-                        break;
-                    }
-            } catch (...) {}
-            a.pending = -1;
-        }
-    }
-
-    // Scrubbing.
-    if (const int ms = g_seek_ms.exchange(0)) {
-        const double t = a.base_pos + (a.ua.playing ? (now - a.base_tick) / 1000.0 : 0) + ms / 1000.0;
-        if (a.ua.len_s > 0 && t >= a.ua.len_s) apple_uia_next();
-        else if (!apple_uia_seek(std::max(0.0, t), a.ua.len_s)) L("media: couldn't move the Apple Music slider");
-        a.next_poll = 0;
-    }
-
-    // Volume.
-    const float v = g_volume.load();
-    if (want && std::fabs(v - a.applied_vol) > 0.004f) {
-        a.applied_vol = v;
-        set_mixer_volume(mixer,{L"applemusic.exe"}, v);
-    }
-
-    // Song info. The app shows whole seconds: run a smooth clock and resync when it drifts.
-    const std::wstring key = a.ua.title + L"\n" + a.ua.artist;
-    if (key != a.key) { a.key = key; ++a.song_id; a.base_pos = a.ua.pos_s; a.base_tick = now; }
-    double pos = a.base_pos + (a.ua.playing ? (now - a.base_tick) / 1000.0 : 0);
-    if (std::fabs(pos - a.ua.pos_s) > 1.5 || !a.ua.playing) { a.base_pos = pos = a.ua.pos_s; a.base_tick = now; }
-    std::lock_guard<std::mutex> lk(g_mu);
-    g_state.target = 2;
-    g_state.found = true;
-    g_state.playing = a.ua.playing;
-    g_state.title = narrow(a.ua.title);
-    g_state.artist = narrow(a.ua.artist);
-    g_state.len_s = a.ua.len_s;
-    g_state.pos_s = a.ua.len_s > 0 ? std::clamp(pos, 0.0, a.ua.len_s) : 0;
-    g_state.song_id = a.song_id + 1000000;   // never equal to the media-controls song ids
-}
-
 void run()
 {
-    apple_uia_init(g_log);
+    apple_music_init(g_log);
     GlobalSystemMediaTransportControlsSessionManager mgr{nullptr};
     try {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
@@ -433,14 +298,27 @@ void run()
     bool seen_playing = false;    // playing at the last look
     bool unmute_next = false;     // unmute it with the next volume change
     ULONGLONG next_poll = 0;
-    AppleApp apple;
+    AppleWindowController apple;
     MixerSessions mixer;
+    const AppleWindowHost apple_host{
+        [&](float v, bool unmute) { set_mixer_volume(mixer, apple_mixer_names(), v, unmute); },
+        [&]() { mixer.release_later(); },
+        [&](bool play) {
+            try {
+                for (auto const& s : mgr.GetSessions())
+                    if (apple_is_app(std::wstring{s.SourceAppUserModelId()})) {
+                        if (play) s.TryPlayAsync().get(); else s.TryPauseAsync().get();
+                        break;
+                    }
+            } catch (...) {}
+        }
+    };
     double seek_pos = 0;                 // Apple Music: where the last scrub sent it
     ULONGLONG seek_tick = 0, seek_hold_until = 0;
 
     while (!g_quit) {
         Sleep(50);
-        apple_uia_tick();
+        apple_music_tick();
         mixer.restore_due(GetTickCount64());
         const auto activation = g_selection.current();
         const int target = SpotifySelection::target(activation);
@@ -453,7 +331,7 @@ void run()
                 try { cur.TryPauseAsync().get(); } catch (...) {}
                 mixer.release_later();
             }
-            apple_leave(apple,mixer);
+            apple_window_leave(apple, apple_host);
             cur = nullptr;
             cur_target = target;
             launched = logged_none = false;
@@ -470,16 +348,32 @@ void run()
         }
         // A remembered selection alone is not consent to launch an app or
         // change a mixer. An already controlled player can still be paused.
-        if (!target || (!g_want_play && !cur && !apple.on)) continue;
-        // The Apple Music app: read and steer its window (its media-controls info is unreliable).
+        if (!target || (!g_want_play && !cur && !apple.active)) continue;
+        // Apple Music window mode (see apple_music.cpp / apple_uia.cpp).
         if (target == 2 && player == "window") {
-            const bool up = apple_uia_running();
-            if (up) {
+            if (apple_window_running()) {
                 if (cur) { mixer.release_later(); cur = nullptr; last_aumid.clear(); }
-                apple_step(apple, mgr,mixer);
+                std::vector<AppleWindowCmd> cmds;
+                {
+                    std::lock_guard<std::mutex> lk(g_mu);
+                    for (const LONG c : g_cmds)
+                        cmds.push_back(c == kCmdNext ? AppleWindowCmd::next : c == kCmdPrev ? AppleWindowCmd::prev : AppleWindowCmd::shuffle);
+                    g_cmds.clear();
+                }
+                apple_window_step(apple, g_want_play.load(), g_volume.load(), g_seek_ms.exchange(0), cmds, apple_host);
+                std::lock_guard<std::mutex> lk(g_mu);
+                g_state.target = 2;
+                g_state.found = apple.state.found;
+                g_state.desktop_app = apple.state.found;
+                g_state.playing = apple.state.playing;
+                g_state.title = apple.state.title;
+                g_state.artist = apple.state.artist;
+                g_state.len_s = apple.state.len_s;
+                g_state.pos_s = apple.state.pos_s;
+                g_state.song_id = apple.state.song_id;
                 continue;
             }
-            apple_leave(apple,mixer);
+            apple_window_leave(apple, apple_host);
             {
                 if (!logged_none) { logged_none = true; L("media: the Apple Music app isn't running"); }
                 if (g_want_play && launch && !launched) { launched = true; launch_app(2); L("media: starting the Apple Music app"); }
@@ -609,14 +503,14 @@ void run()
                     if (is_playing) pos += winrt::clock::now() - tl.LastUpdatedTime();
                     const double len_s = std::chrono::duration<double>(tl.EndTime() - tl.StartTime()).count();
                     double from_s = std::chrono::duration<double>(pos - tl.StartTime()).count();
-                    if (cur_target == 2 && is_apple_app(aumid)) {
+                    if (cur_target == 2 && apple_is_app(aumid)) {
                         // The Apple Music app ignores seek requests and reports its new position late:
                         // move its own slider and count from where we sent it for a few seconds.
                         if (seek_hold_until > GetTickCount64())
                             from_s = seek_pos + (is_playing ? (GetTickCount64() - seek_tick) / 1000.0 : 0);
                         const double to_s = std::max(0.0, from_s + ms / 1000.0);
                         if (len_s > 0 && to_s >= len_s) s.TrySkipNextAsync().get();
-                        else if (apple_uia_seek_any(to_s, len_s)) {
+                        else if (apple_seek_uia(to_s, len_s)) {
                             seek_pos = to_s;
                             seek_tick = GetTickCount64();
                             seek_hold_until = seek_tick + 3000;
@@ -643,11 +537,7 @@ void run()
                 auto pos = tl.Position();
                 if (playing) pos += winrt::clock::now() - tl.LastUpdatedTime();
                 std::wstring title{props.Title()}, artist{props.Artist()};
-                // Apple Music puts "Artist \u2014 Album" in the artist line: keep the artist.
-                if (target == 2) {
-                    const size_t d = artist.find(L" \u2014 ");
-                    if (d != std::wstring::npos) artist.resize(d);
-                }
+                if (target == 2) apple_clean_artist(artist);
                 const int status = (int)pb.PlaybackStatus();
                 if (title + L"\n" + artist != last_key || status != last_status) {
                     if (title + L"\n" + artist != last_key) ++song_id;
@@ -661,7 +551,7 @@ void run()
                 std::lock_guard<std::mutex> lk(g_mu);
                 g_state.target = target;
                 g_state.found = true;
-                g_state.desktop_spotify = target==1 && is_spotify_app(aumid);
+                g_state.desktop_app = (target == 1 && is_spotify_app(aumid)) || (target == 2 && apple_is_app(aumid));
                 g_state.playing = playing;
                 g_state.title = narrow(title);
                 g_state.artist = narrow(artist);
@@ -675,7 +565,7 @@ void run()
             // The player closed or is busy; try again next round.
         }
     }
-    apple_leave(apple,mixer);
+    apple_window_leave(apple, apple_host);
     LockSetForegroundWindow(LSFW_UNLOCK);
     try {
         if (cur) {
@@ -695,7 +585,7 @@ struct Shared {
     volatile LONG cmd_w, cmd_r;
     LONG cmds[16];
     volatile LONG state_seq;          // odd while the helper writes the state
-    LONG found, playing, desktop_spotify;
+    LONG found, playing, desktop_app;
     unsigned song_id;
     double pos_s, len_s;
     char title[256], artist[256];
@@ -765,7 +655,7 @@ bool start_helper()
                 SpotifyState st;
                 st.found = g_shm->found != 0;
                 st.playing = g_shm->playing != 0;
-                st.desktop_spotify = g_shm->desktop_spotify != 0;
+                st.desktop_app = g_shm->desktop_app != 0;
                 st.target = g_shm->target;
                 st.song_id = g_shm->song_id;
                 st.pos_s = g_shm->pos_s;
@@ -809,7 +699,7 @@ void spotify_set_available(bool spotify, bool apple)
     {
         std::lock_guard<std::mutex> lk(g_service_mu);
         g_available = spotify || apple;
-        g_capture = spotify;
+        g_capture = spotify || apple;
     }
     g_service_cv.notify_one();
 }
@@ -817,6 +707,11 @@ void spotify_set_available(bool spotify, bool apple)
 void spotify_set_preferences(const std::string& player, bool launch)
 {
     g_selection.preferences(player, launch);
+}
+
+void spotify_set_apple_preferences(const std::string& player, bool launch)
+{
+    g_selection.apple_preferences(player, launch);
 }
 
 void spotify_start(LogFn log, const SpotifyConfig& cfg)
@@ -918,7 +813,7 @@ extern "C" __declspec(dllexport) void CALLBACK SpotifyHelperW(HWND, HINSTANCE, L
         }
         InterlockedIncrement(&g_shm->state_seq);
         g_shm->found = st.found;
-        g_shm->desktop_spotify = st.desktop_spotify;
+        g_shm->desktop_app = st.desktop_app;
         g_shm->playing = st.playing;
         g_shm->song_id = st.song_id;
         g_shm->target = st.target;

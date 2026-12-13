@@ -1089,10 +1089,10 @@ void RadioEngine::worker()
             // Through the game: Spotify's sound is recorded and fed to Custom like local music, and the app
             // itself is turned down so it isn't heard directly. If recording doesn't work, it plays directly.
             const SpotifyState sp = spotify_state();
-            const bool feed = play && game_feed_.load() && media == 1 && sp.target == 1 && sp.found && sp.desktop_spotify;
-            spotcap_set(feed, v);
-            game_feed_set_live(feed && !spotcap_failed());
-            spotify_set_volume(feed && !spotcap_failed() ? kSpotifyQuietVolume : std::min(1.0f, v * gain_.load()));
+            const bool feed = play && game_feed_.load() && (media == 1 || media == 2) && sp.target == media && sp.found && sp.desktop_app;
+            spotcap_set(feed, v, media);
+            game_feed_set_live(feed && !spotcap_failed(media));
+            spotify_set_volume(feed && !spotcap_failed(media) ? kSpotifyQuietVolume : std::min(1.0f, v * gain_.load()));
             const char* app = media == 2 ? "Apple Music" : "Spotify";
             if (sp.target != media) {
                 // The controller hasn't switched over yet: don't show the last app's song.

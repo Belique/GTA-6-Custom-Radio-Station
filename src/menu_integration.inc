@@ -72,6 +72,8 @@ static void apply_live_option(const fm::menu::Field& f) {
         fm::game_feed_set_boost_db(g_cfg.music_boost);
     if (f.key == "spotify_boost")
         fm::spotcap_set_boost_db(g_cfg.spotify_boost);
+    if (f.key == "apple_music_boost")
+        fm::spotcap_set_apple_boost_db(g_cfg.apple_music_boost);
 }
 static std::string save_options(const std::vector<fm::menu::SettingEdit>& edits) {
     if (edits.empty()) return {};
@@ -245,7 +247,8 @@ void setup_radio_menu() {
         if (g_game_sound_tries > 0) return AudioPath::starting;
         return g_cfg.wheel_mode && g_cfg.game_sound ? AudioPath::fallback : AudioPath::compatibility;
     };
-    a.spotify_capture_failed = fm::spotcap_failed;
+    a.spotify_capture_failed = [] { return fm::spotcap_failed(1); };
+    a.apple_capture_failed = [] { return fm::spotcap_failed(2); };
     a.xbox_prompts=xbox_names;
     a.pad_label=[](const std::string &value){return pad_name(parse_pad(value));};
     a.paste = clipboard_text;

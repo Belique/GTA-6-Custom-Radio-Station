@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Modified for Custom Radio on 2026-12-12.
+// Modified for Custom Radio on 2026-12-12 and 2026-12-13.
 //! Native Settings tabs and widgets for the Custom Radio profile.
 
 use std::cell::UnsafeCell;

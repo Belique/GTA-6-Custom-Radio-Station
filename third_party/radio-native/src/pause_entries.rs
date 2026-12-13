@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Modified for Custom Radio on 2026-12-12.
+// Modified for Custom Radio on 2026-12-12 and 2026-12-13.
 //! Add Custom Radio Settings directly after Settings in the live pause sidebar.
 
 use std::ffi::{c_char, c_void};

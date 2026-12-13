@@ -78,7 +78,11 @@ Agotado el plazo → WARN y abandono (el proceso sigue vivo).
   (`g_in_tick` atómico) → `VISE_ERR_UNAVAILABLE` sin ejecutar nada (ViceHook exige la
   fibra del game script thread). Dentro: `nativeInit(hash)` → `nativePush64(args[i])`×min(N,32)
   → `nativeCall(hash)` (hash también en rcx) → **copia inmediata** del buffer global 4×u32
-  (efímero) a los `returns` u64 del ctx, cero-extendidos; `return_count=4`. NULL de RAX →
+  (efímero) a los `returns` u64 del ctx, **empaquetados dos u32 por slot**:
+  `returns[0] = r1<<32 | r0`, `returns[1] = r3<<32 | r2`, `returns[2]=returns[3]=0`,
+  `return_count=2`. Ese es el layout que `return_handle`/`return_vec3` del SDK leen
+  (handle = `{returns[0], returns[1]}`; vec3 = `x` de la mitad baja del slot 0, `y` de la
+  alta del slot 0, `z` de la baja del slot 1), así que el header del SDK queda stock. NULL de RAX →
   `return_count=0` + `UNAVAILABLE` logueado. Primera invocación: log con `nativeExists(hash)`.
 
 **Robustez del path title_mapped**: cero `LoadLibrary` por ruta; toda lectura de memoria

@@ -182,8 +182,12 @@ delay-import). No hay problema de search-path de dependencias para el shim. Evid
      validar en fase 4 mirando el log del plugin (`radio_log`) y el WARN del shim.
    - Conflictos de offsets del RE (`[0xCC720]` vs `[0xCC920]`) no afectan al shim (usa
      exports), sí a futuros hooks directos.
-   - Ancho de retornos de `nativeCall`: el shim copia 4×u32 → u64 cero-extendido; si un
-     native devuelve handles de 16 B o punteros, la celda u64 de ViceHook solo alcanza
-     para 32 bits — validar en fase 4 con un native de prueba (GET_GAME_TIMER end-to-end).
+   - ~~Ancho de retornos de `nativeCall`~~: **resuelto**. El shim empaqueta los 4×u32 en dos
+     slots (`returns[0] = r1<<32 | r0`, `returns[1] = r3<<32 | r2`) y reporta
+     `return_count=2`, que es el layout que `return_handle`/`return_vec3` del SDK leen; el
+     header del SDK queda stock. Verificado en juego: `PLAYER_PED_ID` (0 args),
+     `GET_VEHICLE_PED_IS_USING` (3 slots: handle lo+hi + bool) y `_GET_ENTITY_RADIO_IS_ON`
+     (2 slots: handle lo+hi) devuelven handles válidos y el plugin detecta el vehículo
+     (`car radio on` / `car radio off`). 0 WARN y 0 returns NULL en 132354 invocaciones.
    - Sin probar aún: fibra real de ViceHook, `scriptWait(0)` a 50 Hz, descubrimiento del
      asi cuando ViceHook lo carga él mismo tras title_mapped.

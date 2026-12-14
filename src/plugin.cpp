@@ -2052,6 +2052,11 @@ void VISE_CALL on_tick(void*, double dt)
                         logf("custom-radio: the game did not restore Custom after the load; pick it on the wheel");
                         g_restore_pending = false;
                     }
+                } else {
+                    // Custom is the last choice but the wheel does not offer it: the wait
+                    // would never end and would keep blocking every request to the player.
+                    g_restore_pending = false;
+                    logf("custom-radio: Custom is not on the wheel; the restore wait is over");
                 }
             }
 

@@ -64,6 +64,9 @@ constexpr Placement settings_order[]={
     {"spotify_player",advanced_tab,"Spotify","Player"},
     {"spotify_launch",advanced_tab,"Spotify","Open Spotify if closed"},
     {"spotify_boost",advanced_tab,"Spotify","Spotify boost"},
+    {"apple_music_player",advanced_tab,"Apple Music","Player"},
+    {"apple_music_launch",advanced_tab,"Apple Music","Open Apple Music if closed"},
+    {"apple_music_boost",advanced_tab,"Apple Music","Apple Music boost"},
     {"tidal_launch",advanced_tab,"TIDAL","Open TIDAL if closed"},
 
     {"pad_pause",advanced_tab,pad_section,"Play / pause"},
@@ -80,7 +83,7 @@ constexpr Placement settings_order[]={
 // Negative minima split the fill at zero and displace the handle. Keep
 // physical units in the label/editor and send only a percentage to the game.
 bool audio_meter(const Field& f){
-    return f.key=="music_boost" || f.key=="level_target" || f.key=="spotify_boost";
+    return f.key=="music_boost" || f.key=="level_target" || f.key=="spotify_boost" || f.key=="apple_music_boost";
 }
 constexpr int full_scale=100;
 // Wheel hold times move in tenths of a second; Now Playing time in milliseconds.
@@ -253,6 +256,10 @@ void NativePane::refresh(){
                     paragraph("Set Preload to Songs first.");
                 else if(key=="youtube_preload_mb")
                     paragraph("Set Preload to Size first.");
+                else if(key.starts_with("apple_music_") && value("apple_music")!="1")
+                    paragraph("Turn on Apple Music in Sources.");
+                else if(key.starts_with("apple_music_") && upper(value("apple_music_player"))=="BROWSER")
+                    paragraph("Set Player to Automatic, Desktop app or App window.");
                 else if(key=="key_toggle" || key=="pad_toggle")
                     paragraph("Custom Radio already plays when the car radio is off.");
                 else if(menu.audio_path()!=AudioPath::game)
@@ -263,6 +270,8 @@ void NativePane::refresh(){
                     paragraph("Set the genre filter to Any taste first.");
                 else if(key=="spotify_boost")
                     paragraph("The game could not get audio from the Spotify app.");
+                else if(key=="apple_music_boost")
+                    paragraph("The game could not get audio from the Apple Music app.");
             }
             int now=0,max=1,minimum=0,stride=1;
             auto kind=NativeRow::slider;

@@ -117,10 +117,6 @@ void flush_log_to_host()
 }
 
 // ---- config ------------------------------------------------------------------------------
-// Apple Music source: still in testing, left out of release builds (1 = include it).
-#ifndef GTA6CR_APPLE_MUSIC
-#define GTA6CR_APPLE_MUSIC 0
-#endif
 
 struct Config {
     bool radio_off_mode = false;     // mode=radio_off
@@ -194,13 +190,14 @@ struct Config {
     bool spotify = true;                              // "Spotify" source on Custom
     std::string spotify_player = "auto";              // auto | app | browser
     bool spotify_launch = true;
-    bool apple_music = GTA6CR_APPLE_MUSIC != 0;       // "Apple Music" source on Custom
-    std::string apple_music_player = "auto";
+    bool apple_music = false;                         // "Apple Music" source on Custom
+    std::string apple_music_player = "auto";          // auto | app | browser | window
     bool apple_music_launch = true;
     bool tidal = true;                                // "TIDAL" source on Custom
     bool tidal_launch = true;                         // start the TIDAL app when its source is selected
     bool hide_uninstalled = true;                     // a source whose app is missing stays hidden (Spotify, TIDAL)
     float spotify_boost = 0.0f;                       // dB on top of Spotify's automatic level
+    float apple_music_boost = 0.0f;                   // dB on top of Apple Music's automatic level
     float music_boost = 6.0f;                         // dB on Custom heard through the game (game_sound=1)
     bool level_songs = true;                          // even out how loud songs are (ReplayGain / measured)
     float level_target = -12.0f;                      // LUFS every song is brought to
@@ -438,16 +435,16 @@ const char kDefaultIni[] =
     "spotify_player=auto\n"
     "; 1 = start the Spotify app when you pick the Spotify source and no player is open\n"
     "spotify_launch=1\n"
-#if GTA6CR_APPLE_MUSIC
     ";\n"
     "; Apple Music: an \"Apple Music\" source that steers the Apple Music app or the web player\n"
     "; (music.apple.com) the same way. apple_music_player: auto (app first, else a browser), app, browser, or window (reads the\n"
     "; app's own window instead of Windows' media controls)\n"
-    "apple_music=1\n"
+    "apple_music=0\n"
     "apple_music_player=auto\n"
     "; 1 = start the Apple Music app when you pick the source and no player is open\n"
     "apple_music_launch=1\n"
-#endif
+    "; apple_music_boost: extra loudness in dB when Apple Music plays through the game\n"
+    "apple_music_boost=0\n"
     ";\n"
     "; TIDAL: a \"TIDAL\" source that steers the TIDAL app the same way (no web player).\n"
     "; TIDAL's audio plays through the game like Spotify's (recorded from the app).\n"
@@ -673,9 +670,7 @@ Config parse_config(const std::string& text)
         else if (k == "SPOTIFY") c.spotify = atoi(v.c_str()) != 0;
         else if (k == "SPOTIFY_PLAYER") { c.spotify_player = v; for (auto& ch : c.spotify_player) ch = (char)tolower((unsigned char)ch); }
         else if (k == "SPOTIFY_LAUNCH") c.spotify_launch = atoi(v.c_str()) != 0;
-#if GTA6CR_APPLE_MUSIC
         else if (k == "APPLE_MUSIC") c.apple_music = atoi(v.c_str()) != 0;
-#endif
         else if (k == "APPLE_MUSIC_PLAYER") { c.apple_music_player = v; for (auto& ch : c.apple_music_player) ch = (char)tolower((unsigned char)ch); }
         else if (k == "MUSIC_BOOST") c.music_boost = (float)atof(v.c_str());
         else if (k == "LEVEL_SONGS") c.level_songs = atoi(v.c_str()) != 0;
@@ -684,6 +679,7 @@ Config parse_config(const std::string& text)
         else if (k == "WORLD_GENRE") c.world_genre = v;
         else if (k == "WORLD_SHARE") c.world_share = atoi(v.c_str());
         else if (k == "SPOTIFY_BOOST") c.spotify_boost = (float)atof(v.c_str());
+        else if (k == "APPLE_MUSIC_BOOST") c.apple_music_boost = (float)atof(v.c_str());
         else if (k == "APPLE_MUSIC_LAUNCH") c.apple_music_launch = atoi(v.c_str()) != 0;
         else if (k == "TIDAL") c.tidal = atoi(v.c_str()) != 0;
         else if (k == "TIDAL_LAUNCH") c.tidal_launch = atoi(v.c_str()) != 0;
@@ -1732,10 +1728,11 @@ std::vector<YtAdded> g_yt_added;       // read by the YouTube thread, added to C
 int g_yt_reading = 0;                  // links being read
 
 static int g_spotify_station = -1; // tick-owned, retained when hidden; never identify by display name
+static int g_apple_station = -1;   // tick-owned, retained when hidden; never identify by display name
 static int g_tidal_station = -1;   // same for the TIDAL source
-// Library sources cannot occupy the dedicated Spotify / TIDAL slots or the Local Music fallback.
+// Library sources cannot occupy the dedicated Spotify / Apple Music / TIDAL slots or the Local Music fallback.
 static size_t library_slot_limit() {
-    return fm::RadioEngine::kMaxStations-(g_spotify_station<0 ? 1 : 0)-(g_tidal_station<0 ? 1 : 0)-(g_has_local ? 0 : 1);
+    return fm::RadioEngine::kMaxStations-(g_spotify_station<0 ? 1 : 0)-(g_apple_station<0 ? 1 : 0)-(g_tidal_station<0 ? 1 : 0)-(g_has_local ? 0 : 1);
 }
 bool can_add_nonlocal_source()
 {
@@ -2865,7 +2862,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         sp.media = 1;
         stations.push_back(std::move(sp));
     }
+    g_apple_station = -1;
     if (g_cfg.apple_music) {
+        g_apple_station = (int)stations.size();
         fm::Station am;
         am.name = L"Apple Music";
         am.media = 2;
@@ -2993,6 +2992,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         fm::spotify_set_available(spotify_on, g_cfg.apple_music, tidal_on);
         fm::spotify_start(&logf, sc);
         fm::spotcap_set_boost_db(g_cfg.spotify_boost);
+        fm::spotcap_set_apple_boost_db(g_cfg.apple_music_boost);
         fm::game_feed_set_boost_db(g_cfg.music_boost);
     }
     if (!yt_urls.empty()) {

@@ -112,7 +112,7 @@ static int check_native_radio(){
         REQUIRE(help.find("Saves automatically.")==std::string::npos);
     }
     REQUIRE(!field("pad_scrub_hold") && ix("pad_scrub_hold")==n.items().size());
-    REQUIRE(expected==63 && hidden==36);
+    REQUIRE(expected==67 && hidden==33);
     REQUIRE(row("volume").label=="Custom Radio (%)" && row("game_radio_volume").label=="Built-in stations (%)");
     REQUIRE(row("volume").help.find("100%")!=std::string::npos);
     REQUIRE(row("key_pause").label=="Play / pause: Pause");
@@ -121,7 +121,7 @@ static int check_native_radio(){
     REQUIRE(row("now_playing").help.find("\nEvery song:")!=std::string::npos);
     REQUIRE(row("spotify_player").help.find("\nWeb player:")!=std::string::npos);
     REQUIRE(row("world_genre").help.find("\nOff:")!=std::string::npos);
-    std::cout<<"PASS menu copy: 60 settings; separate defaults, controls, options and tips.\n";
+    std::cout<<"PASS menu copy: 67 settings; separate defaults, controls, options and tips.\n";
     REQUIRE(row("volume").current==78 && row("volume").help.find("90%")!=std::string::npos);
     REQUIRE(change("volume",62) && change("volume",63) && !saves);
     REQUIRE(n.update(UINT64_MAX) && saves==1 && data["volume"]=="63");
@@ -244,8 +244,8 @@ static int check_native_radio(){
             REQUIRE(item.kind==NativeRow::slider && (item.flags & NativeRow::exact));
     }
     REQUIRE(controls==std::vector<std::string>({"PRESET","CONTROLLER - RADIO WHEEL","KEYBOARD SHORTCUTS"}));
-    REQUIRE(advanced==std::vector<std::string>({"AUDIO","PLAYBACK","YOUTUBE","SPOTIFY","TIDAL","CONTROLLER - ANYTIME"}));
-    REQUIRE(n.items().size()==65);
+    REQUIRE(advanced==std::vector<std::string>({"AUDIO","PLAYBACK","YOUTUBE","SPOTIFY","APPLE MUSIC","TIDAL","CONTROLLER - ANYTIME"}));
+    REQUIRE(n.items().size()==69);
     REQUIRE(change("key_vol_down") && change("record") && n.input("[",false,true) && change("save"));
     REQUIRE(change("key_vol_up") && change("record") && n.input("]",false,true) && change("save"));
     REQUIRE(command(8,"key_vol_up") && data["key_vol_up"]=="=" && data["key_vol_down"]=="[");
@@ -375,7 +375,7 @@ static int check_native_radio(){
     REQUIRE(data["custom_logo"]=="private.png");
     // UIMeter and its number both read Value. No negative lower bounds
     // or signed values may reach the native percentage track.
-    for(auto id:{"music_boost","level_target","spotify_boost"}){
+    for(auto id:{"music_boost","level_target","spotify_boost","apple_music_boost"}){
         const auto m=row(id);
         REQUIRE(m.kind==NativeRow::slider && m.minimum==0 && m.maximum==100 && m.step==1);
         REQUIRE(m.flags & NativeRow::exact);
@@ -398,7 +398,8 @@ static int check_native_radio(){
     REQUIRE(change("level_target",100) && n.update(UINT64_MAX) && data["level_target"]=="-10");
     REQUIRE(command(6,"level_target") && n.input("-9.9") && change("save"));
     REQUIRE(n.typing() && change("cancel") && data["level_target"]=="-10");
-    for(auto id:{"music_boost","level_target","spotify_boost"}){
+    n.tab(1);REQUIRE(change("apple_music",1));n.tab(5);
+    for(auto id:{"music_boost","level_target","spotify_boost","apple_music_boost"}){
         const auto* spec=field(id);
         REQUIRE(!change(id,-1) && !change(id,101));
         for(int pc=0;pc<=100;++pc){
@@ -411,7 +412,14 @@ static int check_native_radio(){
     REQUIRE(change("spotify_player",2) && !row("spotify_boost").enabled && !row("spotify_launch").enabled);
     REQUIRE(row("spotify_boost").help.find("Automatic or Desktop app")!=std::string::npos);
     REQUIRE(change("spotify_player",0) && row("spotify_boost").enabled);
-    std::cout<<"PASS native audio meters: 303 positions, signed labels, exact entry, reset and Spotify routing.\n";
+    REQUIRE(row("apple_music_player").enabled && row("apple_music_boost").enabled);
+    REQUIRE(change("apple_music_player",2) && !row("apple_music_boost").enabled && !row("apple_music_launch").enabled);
+    REQUIRE(row("apple_music_boost").help.find("Automatic, Desktop app or App window")!=std::string::npos);
+    REQUIRE(change("apple_music_player",3) && row("apple_music_boost").enabled && row("apple_music_launch").enabled);
+    REQUIRE(change("apple_music_player",0));
+    n.tab(1);REQUIRE(change("apple_music",0));n.tab(5);
+    REQUIRE(!row("apple_music_player").enabled);
+    std::cout<<"PASS native audio meters: 303 positions, signed labels, exact entry, reset and Spotify / Apple Music routing.\n";
     n.tab(0);
     data["shuffle"]="external";REQUIRE(change("shuffle",0) && data["shuffle"]=="external");
     REQUIRE(row("shuffle").help.find("Concurrent edit")!=std::string::npos);

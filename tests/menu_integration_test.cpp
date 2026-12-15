@@ -457,7 +457,8 @@ int wmain(int argc, wchar_t **argv) {
         REQUIRE(refused.find("controls_preset=xbox")!=std::string::npos && get(ini)==locked);
         REQUIRE(!save_option(*fm::menu::field("key_pause"),"","F7").empty() && get(ini)==locked);
         put(ini,before);
-        REQUIRE(g_menu.act.load(shown) && shown.at("pad_wheel_next_track")=="UP" && shown.at("pad_wheel_vol_up")!="LB");
+        REQUIRE(g_menu.act.load(shown) && shown.at("pad_wheel_next_track")=="UP" &&
+                shown.find("pad_wheel_vol_up")==shown.end());
         std::cout<<"PASS controls preset: menu shows the preset and refuses to rebind; custom restores the lines.\n";
     }
     // Settings save updates the live value but not other pending or unrelated keys.

@@ -268,7 +268,14 @@ int wmain(int argc, wchar_t **argv) {
         const auto xbox=parse_config("controls_preset=xbox\n"+lines);
         REQUIRE(xbox.pad_wheel_next_track==XINPUT_GAMEPAD_START && xbox.pad_wheel_prev_track==XINPUT_GAMEPAD_BACK &&
                 xbox.pad_wheel_vol_up==XINPUT_GAMEPAD_Y && xbox.pad_wheel_vol_down==XINPUT_GAMEPAD_B &&
-                xbox.pad_wheel_source==XINPUT_GAMEPAD_X);
+                xbox.pad_wheel_source==XINPUT_GAMEPAD_X && xbox.pad_wheel_pause==XINPUT_GAMEPAD_RIGHT_THUMB &&
+                xbox.pad_wheel_hold_next_source==XINPUT_GAMEPAD_START &&
+                xbox.pad_wheel_hold_prev_source==XINPUT_GAMEPAD_BACK);
+        REQUIRE(xbox.pause_hold_seconds==2.0f && xbox.source_hold_seconds==4.0f);
+        const auto timed=parse_config("controls_preset=dualsense\npause_hold_seconds=1.5\nsource_hold_seconds=60\n");
+        REQUIRE(timed.pause_hold_seconds==1.5f && timed.source_hold_seconds==10.0f &&
+                timed.pad_wheel_pause==XINPUT_GAMEPAD_RIGHT_THUMB);
+        REQUIRE(!Config{}.pad_wheel_pause && !Config{}.pad_wheel_hold_next_source && !Config{}.pad_wheel_hold_prev_source);
         REQUIRE(!xbox.key_pause && !xbox.pad_pause && !xbox.key_vol_up && !xbox.key_next && !xbox.key_scrub_fwd);
         // The preset wins wherever its line is, and the last controls_preset line wins.
         const auto late=parse_config(lines+"controls_preset=custom\nControls_Preset = DualSense ; pad\n");

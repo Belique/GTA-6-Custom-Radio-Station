@@ -89,17 +89,19 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 
 A preset is a complete, clean set: it assigns every binding, and anything not listed for it is unassigned. While a preset is selected, the `key_*` and `pad_*` lines are ignored, the menu shows the preset's bindings, and rebinding in the menu explains how to switch back to `custom`. Your own lines stay in the file for when you return to `custom`.
 
-The controller presets are built for the game's **press and hold D-pad Left** radio wheel. Your left thumb stays on D-pad Left, so the other D-pad directions are out of reach. On the open wheel the bumpers change stations and A / Cross turns the radio on and off. So the presets never use the D-pad, the bumpers, the sticks or A / Cross. Everything sits under your right thumb: the two centre buttons change songs, and the face buttons change volume and source:
+The controller presets are built for the game's **press and hold D-pad Left** radio wheel. Your left thumb stays on D-pad Left, so the other D-pad directions are out of reach. On the open wheel the bumpers change stations and A / Cross turns the radio on and off. So the presets never use the D-pad, the bumpers, the sticks or A / Cross. Everything sits under your right thumb. The two centre buttons change songs with a tap and sources with a hold; the face buttons change volume, and holding R3 pauses:
 
 | Action on the open wheel or speaker screen | `xbox` | `dualsense` | `keyboard` |
 | :--- | :--- | :--- | :--- |
-| Next / previous song | Menu / View | Options / Create | End / Home |
+| Next / previous song | Tap Menu / View | Tap Options / Create | End / Home |
+| Next / previous source | Hold Menu / View (4 s) | Hold Options / Create (4 s) | Page Down / Page Up |
+| Next source (quick) | X | Square | — |
 | Volume up / down | Y / B | Triangle / Circle | `=` / `-` |
-| Next source | X | Square | Page Down |
-| Previous source | — | — | Page Up |
 | Seek forward / back | RT / LT | R2 / L2 | O / U (hold) |
-| Play / pause | — | — | Pause |
+| Play / pause | Hold RS (2 s) | Hold R3 (2 s) | Pause |
 | Custom on/off, shuffle | — | — | — |
+
+When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times with `source_hold_seconds` and `pause_hold_seconds`; they apply with any preset.
 
 Seeking with the triggers is built in and works the same in every preset. The controller presets leave the shortcuts for when the wheel is closed unassigned, because those would fire while you drive. Keyboard song, volume, source and pause keys work without the wheel, as described below. The preset doesn't change **Controller icons**: choose PlayStation there if your DualSense appears as an Xbox controller.
 
@@ -134,6 +136,11 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `volume_step` | Settings | `5` | 1 to 10 percentage points per wheel press. Other volume shortcuts stay at five. |
 | `pad_wheel_next_track` | Settings | `UP` | Next song with Custom selected on the wheel or a supported speaker screen. |
 | `pad_wheel_prev_track` | Settings | `DOWN` | Previous song with Custom selected on the wheel or a supported speaker screen. |
+| `pad_wheel_pause` | INI only | Unassigned | Hold on the wheel or a supported speaker screen to pause or resume Custom. |
+| `pad_wheel_hold_next_source` | INI only | Unassigned | Hold on the wheel or speaker screen for the next source. Can share a button with `pad_wheel_next_track`: a tap then skips the song on release. |
+| `pad_wheel_hold_prev_source` | INI only | Unassigned | Hold on the wheel or speaker screen for the previous source. Can share a button with `pad_wheel_prev_track`. |
+| `pause_hold_seconds` | INI only | `2` | How long to hold `pad_wheel_pause`, 0-10 seconds. 0 acts on press. |
+| `source_hold_seconds` | INI only | `4` | How long to hold the source hold buttons, 0-10 seconds. 0 acts on press, and a song tap on the same button never fires. |
 | `pad_wheel_source` | Settings | `X` | Switches Custom's source from the wheel or a supported speaker. |
 | `pad_next_source` | Advanced | Unassigned | Cycles forward through Custom's available music sources. |
 | `pad_prev_source` | Advanced | Unassigned | Cycles backward through Custom's available music sources. |

@@ -295,9 +295,10 @@ const std::vector<std::string> &binding_keys() {
 // Only the assigned actions are listed; every other binding key is unassigned in that preset.
 // Controller presets are for the game's hold D-pad Left wheel: the left thumb holds LEFT, so no
 // other D-pad direction is reachable, and the bumpers change stations on the open wheel. Wheel
-// actions sit under the right thumb: Menu / Options and View / Create for songs, face buttons for
-// volume and source. Never the D-pad, the bumpers, the sticks, or A / Cross (it turns the radio on
-// and off on the open wheel); triggers stay the fixed seek controls.
+// actions sit under the right thumb: Menu / Options and View / Create for songs (tap) and sources
+// (hold), face buttons for volume and next source, R3 held for play / pause. Never the D-pad, the
+// bumpers, L3, or A / Cross (it turns the radio on and off on the open wheel); triggers stay the
+// fixed seek controls.
 // "Anytime" controller shortcuts stay unassigned: with the wheel closed they would fire while
 // driving. Xbox and DualSense share one physical layout; DualSense uses PlayStation names.
 const std::vector<ControlsPreset> &controls_presets() {
@@ -309,10 +310,12 @@ const std::vector<ControlsPreset> &controls_presets() {
         const Assigned assigned[] = {
             {"xbox",
              {{"pad_wheel_next_track", "START"}, {"pad_wheel_prev_track", "BACK"}, {"pad_wheel_vol_up", "Y"},
-              {"pad_wheel_vol_down", "B"}, {"pad_wheel_source", "X"}}},
+              {"pad_wheel_vol_down", "B"}, {"pad_wheel_source", "X"}, {"pad_wheel_hold_next_source", "START"},
+              {"pad_wheel_hold_prev_source", "BACK"}, {"pad_wheel_pause", "RS"}}},
             {"dualsense",
              {{"pad_wheel_next_track", "OPTIONS"}, {"pad_wheel_prev_track", "CREATE"}, {"pad_wheel_vol_up", "TRIANGLE"},
-              {"pad_wheel_vol_down", "CIRCLE"}, {"pad_wheel_source", "SQUARE"}}},
+              {"pad_wheel_vol_down", "CIRCLE"}, {"pad_wheel_source", "SQUARE"}, {"pad_wheel_hold_next_source", "OPTIONS"},
+              {"pad_wheel_hold_prev_source", "CREATE"}, {"pad_wheel_pause", "R3"}}},
             {"keyboard",
              {{"key_pause", "PAUSE"}, {"key_next_track", "END"}, {"key_prev_track", "HOME"},
               {"key_vol_up", "="}, {"key_vol_down", "-"}, {"key_scrub_fwd", "O"}, {"key_scrub_back", "U"},

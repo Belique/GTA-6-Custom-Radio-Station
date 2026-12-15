@@ -40,6 +40,7 @@
 #include "plex.hpp"
 #include "spotify.hpp"
 #include "level.hpp"
+#include "wheel_hold.hpp"
 
 #include <vise_game.hpp>
 
@@ -163,6 +164,10 @@ struct Config {
     WORD pad_wheel_source = XINPUT_GAMEPAD_X;          // next music source while the wheel is open
     WORD pad_wheel_next_track = XINPUT_GAMEPAD_DPAD_UP;
     WORD pad_wheel_prev_track = XINPUT_GAMEPAD_DPAD_DOWN;
+    // Held on the open wheel: play / pause, next / previous source. A hold button may also be a
+    // wheel song button; its tap then skips the song on release (wheel_hold.hpp).
+    WORD pad_wheel_pause = 0, pad_wheel_hold_next_source = 0, pad_wheel_hold_prev_source = 0;
+    float pause_hold_seconds = 2.0f, source_hold_seconds = 4.0f;   // 0 = on press
     int  volume_step = 5;
     int  game_radio_volume = 100;                     // game stations, 0..100
     float vol_bar_height = 0.085f;
@@ -202,10 +207,12 @@ const char kDefaultIni[] =
     "; Controls preset: where every shortcut comes from (all key_ and pad_ lines below).\n"
     ";   custom     use the key_ / pad_ lines below (the default; the in-game menu edits these)\n"
     ";   xbox       Xbox controller wheel controls only, for the hold D-pad Left radio wheel:\n"
-    ";              Menu / View next / previous song, Y / B volume up / down, X next source,\n"
-    ";              RT / LT seek. Right thumb only: no D-pad, bumpers (stations) or A (radio off)\n"
-    ";   dualsense  the same buttons on a DualSense / DualShock: Options / Create songs,\n"
-    ";              Triangle / Circle volume, Square source, R2 / L2 seek\n"
+    ";              tap Menu / View = next / previous song, hold them = next / previous source,\n"
+    ";              hold RS (R3) = play / pause, Y / B volume, X next source, RT / LT seek.\n"
+    ";              Right thumb only: no D-pad, bumpers (stations) or A (radio on / off)\n"
+    ";   dualsense  the same buttons on a DualSense / DualShock: Options / Create songs (tap) and\n"
+    ";              sources (hold), hold R3 play / pause, Triangle / Circle volume, Square source\n"
+    ";   Hold times: pause_hold_seconds (2) and source_hold_seconds (4), further down.\n"
     ";   keyboard   keyboard shortcuts only (End / Home songs, = / - volume, PgDn / PgUp source,\n"
     ";              O / U seek on the wheel, Pause); controller shortcuts unassigned\n"
     "; With a preset, the key_ / pad_ lines are ignored and the menu can't rebind them.\n"
@@ -393,6 +400,15 @@ const char kDefaultIni[] =
     "; switch music source on Custom: use the source button shown in the controls box,\n"
     "; or these buttons / keys at any time\n"
     "pad_wheel_source=X\n"
+    "; Hold on the open wheel or speaker screen (empty = not bound): play / pause, next / previous\n"
+    "; source. A hold button can also be a wheel song button: a tap then skips the song when you let\n"
+    "; go, and holding switches the source instead (e.g. pad_wheel_hold_next_source=START with\n"
+    "; pad_wheel_next_track=START). Hold times in seconds, 0-10 (0 = on press).\n"
+    "pad_wheel_pause=\n"
+    "pad_wheel_hold_next_source=\n"
+    "pad_wheel_hold_prev_source=\n"
+    "pause_hold_seconds=2\n"
+    "source_hold_seconds=4\n"
     "pad_next_source=\n"
     "pad_prev_source=\n"
     "key_next_source=PGDN\n"
@@ -585,6 +601,9 @@ bool parse_binding(Config& c, const std::string& k, const std::string& v)
     if (k == "KEY_SHUFFLE") { c.key_shuffle = parse_key(v); return true; }
     if (k == "PAD_WHEEL_VOL_UP") { c.pad_wheel_vol_up = parse_pad(v); return true; }
     if (k == "PAD_WHEEL_VOL_DOWN") { c.pad_wheel_vol_down = parse_pad(v); return true; }
+    if (k == "PAD_WHEEL_PAUSE") { c.pad_wheel_pause = parse_pad(v); return true; }
+    if (k == "PAD_WHEEL_HOLD_NEXT_SOURCE") { c.pad_wheel_hold_next_source = parse_pad(v); return true; }
+    if (k == "PAD_WHEEL_HOLD_PREV_SOURCE") { c.pad_wheel_hold_prev_source = parse_pad(v); return true; }
     return false;
 }
 
@@ -657,6 +676,8 @@ Config parse_config(const std::string& text)
             const std::string u = upper(trim(v));
             c.button_names = u == "PLAYSTATION" || u == "PS" ? 1 : u == "XBOX" ? 2 : 0;
         }
+        else if (k == "PAUSE_HOLD_SECONDS") c.pause_hold_seconds = bounded_setting("pause_hold_seconds", v, c.pause_hold_seconds);
+        else if (k == "SOURCE_HOLD_SECONDS") c.source_hold_seconds = bounded_setting("source_hold_seconds", v, c.source_hold_seconds);
         else if (k == "VOLUME_STEP") c.volume_step = std::clamp(atoi(v.c_str()), 1, fm::menu::max_wheel_volume_step);
         else if (k == "GAME_RADIO_VOLUME") c.game_radio_volume = std::clamp(atoi(v.c_str()), 0, 100);
         else if (k == "VOL_BAR_HEIGHT") c.vol_bar_height = (float)atof(v.c_str());
@@ -1246,11 +1267,16 @@ struct WheelSession {
     }
 };
 
+// A wheel song button that is also a hold button skips on release instead (WheelHolds).
+static bool hold_shared(WORD chord) {
+    return chord && (chord==g_cfg.pad_wheel_pause || chord==g_cfg.pad_wheel_hold_next_source ||
+                     chord==g_cfg.pad_wheel_hold_prev_source);
+}
 static int track_step(bool next,bool previous,bool custom_wheel,uint64_t seen,uint64_t now) {
     if(wheel_input_open(custom_wheel,seen,now)) {
         constexpr WORD shoulders=XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_RIGHT_SHOULDER;
         auto pressed=[&](WORD chord) {
-            return pad_combo(chord) && (g_pad_now & shoulders & ~chord)==0;
+            return !hold_shared(chord) && pad_combo(chord) && (g_pad_now & shoulders & ~chord)==0;
         };
         next=next || pressed(g_cfg.pad_wheel_next_track);
         previous=previous || pressed(g_cfg.pad_wheel_prev_track);
@@ -1258,6 +1284,29 @@ static int track_step(bool next,bool previous,bool custom_wheel,uint64_t seen,ui
     // An overlapping anytime shortcut must never advance two songs.
     return int(next)-int(previous);
 }
+// Hold actions on the open wheel, and the song taps that share their buttons.
+struct WheelHolds {
+    fm::WheelHold next_song,prev_song,next_source,prev_source,pause;
+    struct Fired {bool next_song=false,prev_song=false,next_source=false,prev_source=false,pause=false;};
+    Fired poll(bool open,WORD pad,uint64_t now) {
+        auto ms=[](float s){return uint64_t(std::lround(std::clamp(s,0.f,10.f)*1000));};
+        const uint64_t source_ms=ms(g_cfg.source_hold_seconds),pause_ms=ms(g_cfg.pause_hold_seconds);
+        auto partner_ms=[&](WORD c){return c==g_cfg.pad_wheel_pause?pause_ms:source_ms;};
+        using G=fm::WheelHold;
+        auto tap=[&](G& s,WORD c){
+            return hold_shared(c) && s.poll(c,true,true,partner_ms(c),open,pad,now)==G::tap;
+        };
+        auto held=[&](G& s,WORD c,uint64_t hold_ms){return s.poll(c,false,true,hold_ms,open,pad,now)==G::hold;};
+        Fired f;
+        f.next_song=tap(next_song,g_cfg.pad_wheel_next_track);
+        f.prev_song=tap(prev_song,g_cfg.pad_wheel_prev_track);
+        f.next_source=held(next_source,g_cfg.pad_wheel_hold_next_source,source_ms);
+        f.prev_source=held(prev_source,g_cfg.pad_wheel_hold_prev_source,source_ms);
+        f.pause=held(pause,g_cfg.pad_wheel_pause,pause_ms);
+        return f;
+    }
+};
+WheelHolds wheel_holds;
 // Both triggers are also driving controls. Ignore each input that was
 // already down before the wheel opened until that input is released.
 struct WheelSeek {
@@ -1456,6 +1505,8 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
     };
     if(custom){
         bind("Play / pause",g_cfg.key_pause,pad_name(g_cfg.pad_pause));
+        if(g_cfg.pad_wheel_pause && g_cfg.pad_wheel_pause!=g_cfg.pad_pause)
+            bind(g_cfg.pause_hold_seconds>0?"Play / pause (hold)":"Play / pause",0,pad_name(g_cfg.pad_wheel_pause));
         bind("Next song",g_cfg.key_next_track,either(g_cfg.pad_wheel_next_track,g_cfg.pad_next_track));
         bind("Previous song",g_cfg.key_prev_track,either(g_cfg.pad_wheel_prev_track,g_cfg.pad_prev_track));
         bind("Seek forward",g_cfg.key_scrub_fwd,xbox_names()?"RT":"R2");
@@ -1467,6 +1518,11 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
     if(custom && sources>1){
         bind("Next source",g_cfg.key_next,either(g_cfg.pad_wheel_source,g_cfg.pad_next));
         bind("Previous source",g_cfg.key_prev,pad_name(g_cfg.pad_prev));
+        const char* hold=g_cfg.source_hold_seconds>0?" (hold)":"";
+        if(g_cfg.pad_wheel_hold_next_source)
+            bind((std::string("Next source")+hold).c_str(),0,pad_name(g_cfg.pad_wheel_hold_next_source));
+        if(g_cfg.pad_wheel_hold_prev_source)
+            bind((std::string("Previous source")+hold).c_str(),0,pad_name(g_cfg.pad_wheel_hold_prev_source));
     }
     if(custom)bind("Toggle shuffle",g_cfg.key_shuffle,pad_name(g_cfg.pad_shuffle));
     if(!g_cfg.radio_off_mode)bind("Toggle Custom Radio",g_cfg.key_toggle,pad_name(g_cfg.pad_toggle));
@@ -2130,11 +2186,18 @@ void VISE_CALL on_tick(void*, double dt)
     }
     const bool wheel_open=menu_open && in_vehicle;
     const bool speaker_input=menu_open && !in_vehicle;
+    WheelHolds::Fired held_on_wheel;
     {
         const bool wheel=wheel_open && g_custom_live;
         const bool selected_for_skip=custom_selected_prev || speaker_input;
-        const int step=track_step(k_ntrack && selected_for_skip,k_ptrack && selected_for_skip,
+        held_on_wheel=wheel_holds.poll(input && wheel_input_open(wheel || speaker_input,menu_seen,now),g_pad_now,now);
+        const int step=track_step((k_ntrack && selected_for_skip) || held_on_wheel.next_song,
+                                  (k_ptrack && selected_for_skip) || held_on_wheel.prev_song,
                                   wheel || speaker_input,menu_seen,now);
+        if(held_on_wheel.pause) {
+            g_user_paused=!g_user_paused;
+            logf("custom-radio: %s (held on the wheel)",g_user_paused?"paused":"playing");
+        }
         const auto held_key=[&](int key){return focused && key && (GetAsyncKeyState(key)&0x8000);};
         const auto sample=seek_sample(session,in_vehicle,menu_open,g_custom_live,hud,menu_seen,now);
         const int seek=wheel_seek.poll(allowed && sample && g_active && !g_user_paused && !step,sample,now,g_lt,g_rt,
@@ -2325,9 +2388,13 @@ void VISE_CALL on_tick(void*, double dt)
         const bool down = wheel_controls && held(g_cfg.pad_wheel_vol_down);
         if (!menu_open && !session.visible) g_vol_ms = 0;   // the volume bar goes with the wheel
         // Next source on Custom: ignore extra bumpers here too.
-        if (((wheel_open && g_custom_live) || speaker_input) && g_engine.visible_count() > 1 && pad_combo(g_cfg.pad_wheel_source) &&
-            (g_pad_now & shoulders & ~g_cfg.pad_wheel_source) == 0) {
-            g_engine.next_station();
+        const bool wheel_next_source = pad_combo(g_cfg.pad_wheel_source) &&
+            (g_pad_now & shoulders & ~g_cfg.pad_wheel_source) == 0 && !hold_shared(g_cfg.pad_wheel_source);
+        // Held next / previous source arrive from WheelHolds, already limited to the open Custom wheel.
+        const bool any_source = wheel_next_source || held_on_wheel.next_source || held_on_wheel.prev_source;
+        if (((wheel_open && g_custom_live) || speaker_input) && g_engine.visible_count() > 1 && any_source) {
+            if (held_on_wheel.prev_source && !held_on_wheel.next_source && !wheel_next_source) g_engine.prev_station();
+            else g_engine.next_station();
             resume_after_pause("switched source");
             announce();
             remember_source();

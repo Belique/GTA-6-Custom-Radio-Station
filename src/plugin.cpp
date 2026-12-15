@@ -1276,7 +1276,10 @@ static bool wheel_input_open(bool custom_wheel,uint64_t seen,uint64_t now) {
 // while a speaker is still open. Use the HUD for the transition boundaries,
 // not to grant radio input. Retain the query-only path on unknown layouts.
 struct WheelSession {
-    static constexpr uint64_t input_ms=80, car_timeout_ms=120, speaker_timeout_ms=400;
+    // The game asks for the wheel's song lines about every 125 ms, so a 120 ms
+    // timeout closed the car HUD on every gap and reopened it on the next query.
+    // Keep the car timeout above that cadence, as the speaker one already is.
+    static constexpr uint64_t input_ms=80, car_timeout_ms=400, speaker_timeout_ms=400;
     uint64_t first=0,last=0;
     bool speaker=false,visible=false,speaker_hud=false;
     fm::WheelFade fade;
@@ -1457,11 +1460,12 @@ static void remember_source(){
     save_state();
 }
 // Observing a speaker label or restoring a source is not playback intent.
-static void request_selected_player(bool explicit_request) {
-    if (!explicit_request || !g_engine.request_media()) return;
+static bool request_selected_player(bool explicit_request) {
+    if (!explicit_request || !g_engine.request_media()) return false;
     // A removed local library or a delayed playlist may have left an app as
     // the only source. Explicitly tuning it supersedes the pending choice.
     if (!pending_source.empty()) remember_source();
+    return true;
 }
 static void source_arrived(int i,const std::string& id) {
     if(i<0 || i>=int(source_ids.size()))return;
@@ -2218,9 +2222,19 @@ void VISE_CALL on_tick(void*, double dt)
                         logf("custom-radio: the game did not restore Custom after the load; pick it on the wheel");
                         g_restore_pending = false;
                     }
+                } else {
+                    // Custom is the last choice but the wheel does not offer it: the wait
+                    // would never end and would keep blocking every request to the player.
+                    g_restore_pending = false;
+                    logf("custom-radio: Custom is not on the wheel; the restore wait is over");
                 }
             }
 
+        } else if (g_restore_pending) {
+            // On foot there is no car radio to restore: the wait would never end and
+            // would keep blocking every request to the player.
+            g_restore_pending = false;
+            logf("custom-radio: on foot, no car radio to restore; the restore wait is over");
         }
     } else if (g_cfg.radio_off_mode) {
         if (in_vehicle) {
@@ -2658,8 +2672,17 @@ void VISE_CALL on_tick(void*, double dt)
     const bool tuned = same_car && g_custom_live && !was_custom &&
         ((!restoring && prior_station && prior_station != 0xFFFFFFFFu &&
           (prior_station != g_last_station_hash || radio_was_off)) || wheel_open || g_cfg.radio_off_mode);
-    request_selected_player(input && (tuned || (k_toggle && g_custom_on) ||
-        (k_pause && custom_selected_prev && !g_user_paused)));
+    // Tuning Custom is game state, not a key edge: the input gate must not drop it.
+    // Latch it so a tick where the request cannot be made yet does not lose the edge.
+    static bool s_tuned_request = false;
+    if (tuned) s_tuned_request = true;
+    if (s_tuned_request && request_selected_player(true)) s_tuned_request = false;
+    // Custom tuned here and not paused means the player is wanted, however it got
+    // tuned. State, not an edge: a dropped key press or a late station change cannot lose it.
+    const bool wanted = g_custom_here && !g_user_paused && !restoring &&
+                        !g_engine.media_requested(g_engine.station_index());
+    request_selected_player(wanted || (input && ((k_toggle && g_custom_on) ||
+        (k_pause && custom_selected_prev && !g_user_paused))));
     if (active != g_active) {
         g_active = active;
         g_engine.set_playing(active);

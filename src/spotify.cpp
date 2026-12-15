@@ -47,7 +47,8 @@ bool g_available = false, g_capture = false, g_stopping = false;
 std::atomic<bool> g_quit{false};
 std::mutex g_mu;
 SpotifyState g_state;
-enum : LONG { kCmdNext = 1, kCmdPrev = 2, kCmdShuffleOn = 3, kCmdShuffleOff = 4 };
+enum : LONG { kCmdNext = 1, kCmdPrev = 2, kCmdShuffleOn = 3, kCmdShuffleOff = 4, kCmdRepeatOff = 5,
+              kCmdRepeatOn = 100 };   // kCmdRepeatOn + n: repeat the song n more times (0 = until stopped)
 std::deque<LONG> g_cmds;
 std::atomic<bool> g_want_play{false};
 const char* const kName[4] = {"", "Spotify", "Apple Music", "TIDAL"};
@@ -294,6 +295,12 @@ void run()
     }
     std::wstring last_key, last_aumid;
     unsigned song_id = 0;
+    // Repeat (issue #57): the player's repeat-one mode, counted here: a jump from the end back to the
+    // start of the same song is one more play. -1 = repeating until stopped.
+    bool rep_on = false;
+    int rep_left = 0;
+    unsigned rep_song = 0;
+    double rep_prev_at = -1;
     bool launched = false, logged_none = false;
     float applied_vol = -1.f;
     ULONGLONG vol_check_at = 0;   // when to look at the player's sound streams again
@@ -364,7 +371,8 @@ void run()
                 {
                     std::lock_guard<std::mutex> lk(g_mu);
                     for (const LONG c : g_cmds)
-                        cmds.push_back(c == kCmdNext ? AppleWindowCmd::next : c == kCmdPrev ? AppleWindowCmd::prev : AppleWindowCmd::shuffle);
+                        if (c == kCmdNext || c == kCmdPrev || c == kCmdShuffleOn || c == kCmdShuffleOff)   // no repeat in window mode
+                            cmds.push_back(c == kCmdNext ? AppleWindowCmd::next : c == kCmdPrev ? AppleWindowCmd::prev : AppleWindowCmd::shuffle);
                     g_cmds.clear();
                 }
                 apple_window_step(apple, g_want_play.load(), g_volume.load(), g_seek_ms.exchange(0), cmds, apple_host);
@@ -468,6 +476,19 @@ void run()
                     if (c == kCmdNext) s.TrySkipNextAsync().get();
                     else if (c == kCmdPrev) s.TrySkipPreviousAsync().get();
                     else if (c == kCmdShuffleOn || c == kCmdShuffleOff) s.TryChangeShuffleActiveAsync(c == kCmdShuffleOn).get();
+                    else if (c == kCmdRepeatOff) {
+                        if (rep_on) s.TryChangeAutoRepeatModeAsync(winrt::Windows::Media::MediaPlaybackAutoRepeatMode::None).get();
+                        rep_on = false;
+                        L("media: repeat off");
+                    } else if (c >= kCmdRepeatOn) {
+                        if (s.TryChangeAutoRepeatModeAsync(winrt::Windows::Media::MediaPlaybackAutoRepeatMode::Track).get()) {
+                            rep_on = true;
+                            rep_left = c - kCmdRepeatOn > 0 ? c - kCmdRepeatOn : -1;
+                            rep_song = song_id;
+                            rep_prev_at = -1;
+                            L("media: %s repeats this song (%d more time(s), -1 = until stopped)", kName[target], rep_left);
+                        } else L("media: %s doesn't take a repeat request from Windows", kName[target]);
+                    }
                 }
                 // Play / pause with the game, the car and the radio. Picking the source (or Custom becoming heard)
                 // starts it; Custom stopping being heard (car radio off, out of range, game paused) pauses it.
@@ -570,6 +591,21 @@ void run()
                 if (seek_hold_until > GetTickCount64()) at_s = seek_pos + (playing ? (GetTickCount64() - seek_tick) / 1000.0 : 0);
                 g_state.pos_s = std::clamp(at_s, 0.0, g_state.len_s);
                 g_state.song_id = song_id;
+                if (rep_on) {
+                    const auto off = [&](const char* why) {
+                        s.TryChangeAutoRepeatModeAsync(winrt::Windows::Media::MediaPlaybackAutoRepeatMode::None).get();
+                        rep_on = false;
+                        L("media: repeat off (%s)", why);
+                    };
+                    if (song_id != rep_song) off("another song");
+                    else if (rep_prev_at >= 0 && at_s + 5 < rep_prev_at && rep_prev_at > g_state.len_s - 20) {
+                        // Back at the start of the same song: it plays again.
+                        if (rep_left > 0 && --rep_left == 0) off("this is its last repeat");
+                        else L("media: the song plays again");
+                    }
+                    rep_prev_at = at_s;
+                }
+                g_state.repeat = rep_on;
             }
         } catch (...) {
             // The player closed or is busy; try again next round.
@@ -603,6 +639,7 @@ struct Shared {
     char log[16][200];
     volatile ULONGLONG helper_ms;     // helper heartbeat
     LONG target;                      // which app the state belongs to
+    LONG repeat;                      // the player repeats the song (issue #57)
 };
 Shared* g_shm = nullptr;
 HANDLE g_map = nullptr;
@@ -668,6 +705,7 @@ bool start_helper()
                 st.desktop_app = g_shm->desktop_app != 0;
                 st.target = g_shm->target;
                 st.song_id = g_shm->song_id;
+                st.repeat = g_shm->repeat != 0;
                 st.pos_s = g_shm->pos_s;
                 st.len_s = g_shm->len_s;
                 st.title.assign(g_shm->title, strnlen(g_shm->title,255));
@@ -813,6 +851,7 @@ void spotify_next() { queue(kCmdNext); }
 void spotify_prev() { queue(kCmdPrev); }
 void spotify_seek_by(int ms) { g_seek_ms += ms; }
 void spotify_set_shuffle(bool on) { queue(on ? kCmdShuffleOn : kCmdShuffleOff); }
+void spotify_repeat(bool on, int times) { queue(on ? kCmdRepeatOn + std::clamp(times, 0, 99) : kCmdRepeatOff); }
 void spotify_set_volume(float v) { g_volume = v; }
 
 SpotifyState spotify_state()
@@ -859,6 +898,7 @@ extern "C" __declspec(dllexport) void CALLBACK SpotifyHelperW(HWND, HINSTANCE, L
         g_shm->desktop_app = st.desktop_app;
         g_shm->playing = st.playing;
         g_shm->song_id = st.song_id;
+        g_shm->repeat = st.repeat;
         g_shm->target = st.target;
         g_shm->pos_s = st.pos_s;
         g_shm->len_s = st.len_s;

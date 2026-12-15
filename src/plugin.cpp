@@ -299,7 +299,7 @@ const char kDefaultIni[] =
     "mute_game_radio=1\n"
     "shuffle=1\n"
     "; Repeat: hold R3 on the radio wheel (pad_wheel_hold_repeat) to play the song again when it ends,\n"
-    "; repeat_count times (0-99; 0 = until you hold R3 again or change the song). Local music, YouTube, Plex.\n"
+    "; repeat_count times (0-99; 0 = until you hold R3 again or change the song). Every source but live streams.\n"
     "repeat_count=1\n"
     "; Radio clock: 1 = Custom keeps \"playing\" while you're away (another station, radio off, out of\n"
     "; range); when you come back you hear where it got to, like the game's stations. 0 = it waits.\n"
@@ -1510,10 +1510,17 @@ fm::RadioEngine g_engine;
 // Repeat the song playing now (or stop repeating it): repeat_count more times, 0 = until stopped.
 void toggle_repeat()
 {
-    const bool on = !g_engine.repeat();
-    g_engine.set_repeat_count(g_cfg.repeat_count);
-    g_engine.set_repeat(on);
     const int n = g_cfg.repeat_count;
+    bool on;
+    if (g_engine.is_spotify(g_engine.station_index())) {
+        // Spotify, Apple Music, TIDAL: the app's own repeat-one mode, counted by the controller.
+        on = !fm::spotify_state().repeat;
+        fm::spotify_repeat(on, n);
+    } else {
+        on = !g_engine.repeat();
+        g_engine.set_repeat_count(n);
+        g_engine.set_repeat(on);
+    }
     logf("custom-radio: repeat %s (%d time(s), 0 = until stopped)", on ? "on for this song" : "off", n);
     note(!on ? "Repeat off"
              : n == 0 ? "Repeating this song"

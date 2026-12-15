@@ -28,6 +28,7 @@ struct SpotifyState {
     double pos_s = 0, len_s = 0;
     unsigned song_id = 0;          // changes with every new song
     int target = 0;                // which app this state belongs to (1 Spotify, 2 Apple Music, 3 TIDAL)
+    bool repeat = false;           // the player repeats the song playing for Custom (issue #57)
 };
 
 void spotify_start(LogFn log, const SpotifyConfig& cfg);
@@ -51,6 +52,9 @@ void spotify_next();
 void spotify_prev();
 void spotify_seek_by(int ms);
 void spotify_set_shuffle(bool on);
+// Repeat the song playing in the app `times` more times (0 = until spotify_repeat(false) or a new
+// song), through the player's own repeat-one mode. spotify_state().repeat says while it lasts.
+void spotify_repeat(bool on, int times = 0);
 void spotify_set_volume(float v);         // 0..1, the player's volume in the Windows mixer
 SpotifyState spotify_state();
 

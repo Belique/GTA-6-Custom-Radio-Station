@@ -149,6 +149,9 @@ static int check_default_logo(const fs::path& png) {
 }
 #include "menu_blockers_checks.inc"
 int wmain(int argc, wchar_t **argv) {
+    // Unbuffered, so a crash still shows the last check that passed.
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::cout << std::unitbuf;
     if(argc==3 && std::wstring(argv[1])==L"--check-blockers")return check_blockers(argv[2]);
     if(argc==3 && std::wstring(argv[1])==L"--check-logo")return check_default_logo(argv[2]);
     if(argc==3 && std::wstring(argv[1])==L"--check-volume")return check_volume_saves(argv[2]);

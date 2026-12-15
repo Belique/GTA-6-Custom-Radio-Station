@@ -268,7 +268,7 @@ int wmain(int argc, wchar_t **argv) {
         const auto xbox=parse_config("controls_preset=xbox\n"+lines);
         REQUIRE(xbox.pad_wheel_next_track==XINPUT_GAMEPAD_START && xbox.pad_wheel_prev_track==XINPUT_GAMEPAD_BACK &&
                 xbox.pad_wheel_vol_up==XINPUT_GAMEPAD_Y && xbox.pad_wheel_vol_down==XINPUT_GAMEPAD_B &&
-                xbox.pad_wheel_source==XINPUT_GAMEPAD_X && xbox.pad_wheel_pause==XINPUT_GAMEPAD_RIGHT_THUMB &&
+                !xbox.pad_wheel_source && xbox.pad_wheel_pause==XINPUT_GAMEPAD_RIGHT_THUMB &&
                 xbox.pad_wheel_hold_next_source==XINPUT_GAMEPAD_START &&
                 xbox.pad_wheel_hold_prev_source==XINPUT_GAMEPAD_BACK);
         REQUIRE(xbox.pause_hold_seconds==2.0f && xbox.source_hold_seconds==4.0f);
@@ -447,7 +447,7 @@ int wmain(int argc, wchar_t **argv) {
         std::map<std::string,std::string> shown;
         REQUIRE(g_menu.act.load(shown));
         REQUIRE(shown.at("pad_wheel_next_track")=="START" && shown.at("pad_wheel_prev_track")=="BACK" &&
-                shown.at("pad_wheel_vol_up")=="Y" && shown.at("pad_wheel_source")=="X" &&
+                shown.at("pad_wheel_vol_up")=="Y" && shown.at("pad_wheel_source").empty() &&
                 shown.at("key_pause").empty() && shown.at("pad_pause").empty());
         const auto locked=get(ini);
         const auto refused=save_option(*fm::menu::field("pad_wheel_vol_up"),"Y","LB");

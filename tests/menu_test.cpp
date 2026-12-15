@@ -272,6 +272,7 @@ int main(int argc, char **argv) {
             T(b.at("pad_wheel_hold_next_source") == b.at("pad_wheel_next_track"));
             T(b.at("pad_wheel_hold_prev_source") == b.at("pad_wheel_prev_track"));
             T(b.at("pad_wheel_pause") == (p.name == "xbox" ? "RS" : "R3"));
+            T(b.at("pad_wheel_source").empty());   // sources are on the held song buttons
         }
         T(field("pause_hold_seconds")->def == "2" && field("source_hold_seconds")->def == "4");
         T(valid(*field("source_hold_seconds"), "0") && !valid(*field("source_hold_seconds"), "11"));

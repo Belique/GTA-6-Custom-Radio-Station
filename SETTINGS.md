@@ -19,6 +19,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `game_radio_volume` | Settings | `100` | Scales the built-in stations separately from Custom Radio. 100% leaves their level unchanged. The game's Media slider still applies, and the stock-volume adjustment needs its hook. |
 | `shuffle` | Settings | `1` | Shuffles local, YouTube and Plex tracks. When Spotify is selected, the mod also asks its player to change shuffle. |
 | `repeat` | Settings | `0` | `1` plays the same song again when it ends (local, YouTube, Plex; not Spotify, Apple Music or TIDAL). |
+| `repeat_count` | Settings | `0` | How many times the song plays again with repeat on (0-99). `0` repeats until you turn it off; after the last repeat the next song plays and repeat turns off. |
 | `radio_clock` | Settings | `1` | Keeps track libraries moving while tuned away or out of range. It does not advance Spotify or live streams, or run while paused. |
 | `pause_when_unfocused` | Settings | `0` | Pauses Custom when you switch to another app. The radio settings window still counts as part of the game. |
 | `level_songs` | Settings | `1` | Evens out local, YouTube and Plex track loudness. Uses ReplayGain when present; otherwise the mod measures loudness in the background. Starts with the next track. |
@@ -132,7 +133,7 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `pad_vol_down` | Advanced | Unassigned | Lowers Custom volume by five points without opening the wheel. |
 | `pad_shuffle` | Advanced | Unassigned | Temporarily toggles shuffle; asks Spotify to change shuffle if selected. |
 | `pad_repeat` | Advanced | Unassigned | Turns repeat song on or off, e.g. `LB+DOWN`. |
-| `pad_wheel_hold_repeat` | Settings | Unassigned | Hold on the open wheel (for `pause_hold_seconds`) to turn repeat song on or off. Can share a wheel song button, e.g. `DOWN` with `pad_wheel_prev_track=DOWN`: a tap then plays the previous song when you let go. |
+| `pad_wheel_hold_repeat` | Settings | `RS` (R3) | Hold on the open wheel (for `pause_hold_seconds`) to turn repeat song on or off. If play / pause is on the same button (the Xbox, PlayStation and Automatic presets put it on R3), play / pause keeps it. |
 | `scrub_step_seconds` | Controls → Radio wheel | `5` | On the Custom wheel or speaker screen, use R2/RT to fast-forward or L2/LT to rewind. Full presses move 1 to 20 seconds per step; a light press moves one second. Hold to repeat. |
 | `key_scrub_fwd` | Settings | `O` | Hold to seek forward in one-second steps with the Custom radio wheel or speaker screen open. |
 | `key_scrub_back` | Settings | `U` | Hold to seek backward in one-second steps with the Custom radio wheel or speaker screen open. |

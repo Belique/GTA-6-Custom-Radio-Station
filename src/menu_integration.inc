@@ -64,8 +64,10 @@ static void apply_live_option(const fm::menu::Field& f) {
     }
     if (f.key == "shuffle")
         g_engine.set_shuffle(g_cfg.shuffle);
-    if (f.key == "repeat")
+    if (f.key == "repeat" || f.key == "repeat_count") {
+        g_engine.set_repeat_count(g_cfg.repeat_count);
         g_engine.set_repeat(g_cfg.repeat);
+    }
     if (f.key == "radio_clock")
         g_engine.set_radio_clock(g_cfg.radio_clock);
     if (f.key == "game_radio_volume") {

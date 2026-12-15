@@ -130,6 +130,7 @@ struct Config {
     bool mute_game_radio = true;
     bool shuffle = true;
     bool repeat = false;                              // repeat the song that's playing (issue #57)
+    int repeat_count = 0;                             // times it plays again; 0 = until turned off
     bool radio_clock = true;
     int  volume = 90;
     int  start_station = 0;
@@ -165,7 +166,7 @@ struct Config {
     // Held on the open wheel: play / pause, next / previous source. A hold button may also be a
     // wheel song button; its tap then skips the song on release (wheel_hold.hpp).
     WORD pad_wheel_pause = 0, pad_wheel_hold_next_source = 0, pad_wheel_hold_prev_source = 0;
-    WORD pad_wheel_hold_repeat = 0;                     // hold on the open wheel: repeat song on / off
+    WORD pad_wheel_hold_repeat = XINPUT_GAMEPAD_RIGHT_THUMB;   // hold R3 on the open wheel: repeat song on / off
     float pause_hold_seconds = 2.0f, source_hold_seconds = 4.0f;   // 0 = on press
     // controls_preset, for the controls box: 0 custom (keys and buttons), 1 keyboard (keys only),
     // 2 xbox / dualsense (buttons only), 3 auto (whichever was used last).
@@ -301,6 +302,8 @@ const char kDefaultIni[] =
     "; 1 = play the same song again and again (local music, YouTube and Plex). Toggle in game with\n"
     "; key_repeat / pad_repeat.\n"
     "repeat=0\n"
+    "; how many times the song plays again with repeat on (1-99); 0 = until you turn repeat off\n"
+    "repeat_count=0\n"
     "; Radio clock: 1 = Custom keeps \"playing\" while you're away (another station, radio off, out of\n"
     "; range); when you come back you hear where it got to, like the game's stations. 0 = it waits.\n"
     "radio_clock=1\n"
@@ -434,8 +437,8 @@ const char kDefaultIni[] =
     "pad_wheel_pause=\n"
     "pad_wheel_hold_next_source=\n"
     "pad_wheel_hold_prev_source=\n"
-    "; hold on the open wheel to turn repeat song on or off (uses pause_hold_seconds), e.g. DOWN\n"
-    "pad_wheel_hold_repeat=\n"
+    "; hold on the open wheel to turn repeat song on or off (uses pause_hold_seconds); empty = off\n"
+    "pad_wheel_hold_repeat=RS\n"
     "pause_hold_seconds=2\n"
     "source_hold_seconds=4\n"
     "pad_next_source=\n"
@@ -677,6 +680,7 @@ Config parse_config(const std::string& text)
         else if (k == "MUTE_GAME_RADIO") c.mute_game_radio = atoi(v.c_str()) != 0;
         else if (k == "SHUFFLE") c.shuffle = atoi(v.c_str()) != 0;
         else if (k == "REPEAT") c.repeat = atoi(v.c_str()) != 0;
+        else if (k == "REPEAT_COUNT") c.repeat_count = std::clamp(atoi(v.c_str()), 0, 99);
         else if (k == "RADIO_CLOCK") c.radio_clock = atoi(v.c_str()) != 0;
         else if (k == "VOLUME") c.volume = atoi(v.c_str());
         else if (k == "START_STATION") c.start_station = atoi(v.c_str());
@@ -1409,10 +1413,16 @@ struct WheelSession {
     }
 };
 
+// Hold to repeat song, unless play / pause already holds that button (the controller presets put
+// play / pause on R3, repeat's default): then the button stays play / pause.
+static WORD repeat_hold_chord() {
+    const WORD c=g_cfg.pad_wheel_hold_repeat;
+    return c && c==g_cfg.pad_wheel_pause ? WORD(0) : c;
+}
 // A wheel song button that is also a hold button skips on release instead (WheelHolds).
 static bool hold_shared(WORD chord) {
     return chord && (chord==g_cfg.pad_wheel_pause || chord==g_cfg.pad_wheel_hold_next_source ||
-                     chord==g_cfg.pad_wheel_hold_prev_source || chord==g_cfg.pad_wheel_hold_repeat);
+                     chord==g_cfg.pad_wheel_hold_prev_source || chord==repeat_hold_chord());
 }
 static int track_step(bool next,bool previous,bool custom_wheel,uint64_t seen,uint64_t now) {
     if(wheel_input_open(custom_wheel,seen,now)) {
@@ -1433,7 +1443,7 @@ struct WheelHolds {
     Fired poll(bool open,WORD pad,uint64_t now) {
         auto ms=[](float s){return uint64_t(std::lround(std::clamp(s,0.f,10.f)*1000));};
         const uint64_t source_ms=ms(g_cfg.source_hold_seconds),pause_ms=ms(g_cfg.pause_hold_seconds);
-        auto partner_ms=[&](WORD c){return (c==g_cfg.pad_wheel_pause || c==g_cfg.pad_wheel_hold_repeat)?pause_ms:source_ms;};
+        auto partner_ms=[&](WORD c){return (c==g_cfg.pad_wheel_pause || c==repeat_hold_chord())?pause_ms:source_ms;};
         using G=fm::WheelHold;
         auto tap=[&](G& s,WORD c){
             return hold_shared(c) && s.poll(c,true,true,partner_ms(c),open,pad,now)==G::tap;
@@ -1445,7 +1455,7 @@ struct WheelHolds {
         f.next_source=held(next_source,g_cfg.pad_wheel_hold_next_source,source_ms);
         f.prev_source=held(prev_source,g_cfg.pad_wheel_hold_prev_source,source_ms);
         f.pause=held(pause,g_cfg.pad_wheel_pause,pause_ms);
-        f.repeat=held(repeat,g_cfg.pad_wheel_hold_repeat,pause_ms);
+        f.repeat=held(repeat,repeat_hold_chord(),pause_ms);
         return f;
     }
 };
@@ -1497,7 +1507,7 @@ WheelSeek wheel_seek;
 fm::RadioEngine g_engine;
 void toggle_repeat()
 {
-    g_cfg.repeat = !g_cfg.repeat;
+    g_cfg.repeat = !g_engine.repeat();   // the engine turns it off itself once the count is used up
     g_engine.set_repeat(g_cfg.repeat);
     logf("custom-radio: repeat %s", g_cfg.repeat ? "on" : "off");
     note(g_cfg.repeat ? "Repeat song on" : "Repeat song off");
@@ -1669,8 +1679,8 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
         bind("Play / pause",g_cfg.key_pause,pad_name(g_cfg.pad_pause));
         if(g_cfg.pad_wheel_pause && g_cfg.pad_wheel_pause!=g_cfg.pad_pause)
             bind(fm::hold_label("Play / pause",g_cfg.pause_hold_seconds),0,pad_name(g_cfg.pad_wheel_pause));
-        if(g_cfg.pad_wheel_hold_repeat)
-            bind(fm::hold_label("Repeat song",g_cfg.pause_hold_seconds),0,pad_name(g_cfg.pad_wheel_hold_repeat));
+        if(repeat_hold_chord())
+            bind(fm::hold_label("Repeat song",g_cfg.pause_hold_seconds),0,pad_name(repeat_hold_chord()));
         bind("Next song",g_cfg.key_next_track,either(g_cfg.pad_wheel_next_track,g_cfg.pad_next_track));
         bind("Previous song",g_cfg.key_prev_track,either(g_cfg.pad_wheel_prev_track,g_cfg.pad_prev_track));
         bind("Seek forward",g_cfg.key_scrub_fwd,xbox_names()?"RT":"R2");
@@ -3089,6 +3099,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     }
     g_engine.start(&logf, std::move(stations), std::move(files), g_cfg.shuffle, g_cfg.volume, start);
     g_engine.set_radio_clock(g_cfg.radio_clock);
+    g_engine.set_repeat_count(g_cfg.repeat_count);
     g_engine.set_repeat(g_cfg.repeat);
     {
         fm::SpotifyConfig sc;

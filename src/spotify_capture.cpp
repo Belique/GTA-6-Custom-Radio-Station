@@ -53,8 +53,10 @@ struct Activation
     }
 };
 
-// The main Spotify.exe (its child processes are captured with it).
-DWORD spotify_root()
+// The main player process whose tree is captured (its child processes are captured with it):
+// want 1 = Spotify.exe; want 3 = TIDAL.exe (its audio renders in the child TIDALPlayer.exe, inside
+// the same tree); anything else falls back to Spotify.
+DWORD spotify_root(int want)
 {
     struct P { DWORD pid, parent; };
     std::vector<P> sp;
@@ -62,7 +64,9 @@ DWORD spotify_root()
     if (snap == INVALID_HANDLE_VALUE) return 0;
     PROCESSENTRY32W pe{sizeof pe};
     for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe))
-        if (!_wcsicmp(pe.szExeFile, L"Spotify.exe")) sp.push_back({pe.th32ProcessID, pe.th32ParentProcessID});
+        if (want == 3 ? (!_wcsicmp(pe.szExeFile, L"TIDAL.exe") || !_wcsicmp(pe.szExeFile, L"TIDALPlayer.exe"))
+                      : !_wcsicmp(pe.szExeFile, L"Spotify.exe"))
+            sp.push_back({pe.th32ProcessID, pe.th32ParentProcessID});
     CloseHandle(snap);
     for (const P& p : sp) {
         bool child = false;
@@ -73,11 +77,11 @@ DWORD spotify_root()
 }
 
 // Capture is read-only. The player controller is the single owner of mixer changes.
-// Every device counts: Windows can send Spotify to a device of its own, not the default one.
-// Spotify's volume in the mixer (0 when muted, -1 = no Spotify sound session). With several sessions
+// Every device counts: Windows can send the player to a device of its own, not the default one.
+// The captured app's volume in the mixer (0 when muted, -1 = no sound session). With several sessions
 // (a stream opened later, another output device), the loudest one that is playing counts; with none
-// playing, the loudest one.
-float spotify_mixer_volume()
+// playing, the loudest one. want: 1 = Spotify.exe, 3 = TIDALPlayer.exe (TIDAL's audio session).
+float spotify_mixer_volume(int want)
 {
     float best = -1.f, best_active = -1.f;
     ComPtr<IMMDeviceEnumerator> en;
@@ -108,7 +112,8 @@ float spotify_mixer_volume()
                 CloseHandle(h);
             }
             const wchar_t* name = wcsrchr(path, L'\\');
-            if (!name || _wcsicmp(name + 1, L"Spotify.exe")) continue;
+            if (!name || (want == 3 ? _wcsicmp(name + 1, L"TIDALPlayer.exe")
+                                    : _wcsicmp(name + 1, L"Spotify.exe"))) continue;
             ComPtr<ISimpleAudioVolume> vol;
             if (FAILED(c.As(&vol))) continue;
             float v = 0.f;
@@ -212,18 +217,18 @@ void run()
         if (!client) {
             if (now < retry_at) { Sleep(50); continue; }
             retry_at = now + 2000;
-            pid = spotify_root();
+            pid = spotify_root(spotify_state().target);
             if (!pid) { Sleep(50); continue; }
             HRESULT why = S_OK;
             client = open_capture(pid, &why);
             if (client && SUCCEEDED(client->GetService(IID_PPV_ARGS(&cap))) && SUCCEEDED(client->Start())) {
                 g_ok = true;
                 g_failed = false;
-                if (!told_ok && g_log) { g_log("spotify: Spotify's sound goes through the game (recorded from the app)"); told_ok = true; }
+                if (!told_ok && g_log) { g_log("spotify: %s's sound goes through the game (recorded from the app)", spotify_state().target == 3 ? "TIDAL" : "Spotify"); told_ok = true; }
             } else {
                 if (!g_ok.load()) g_failed = true;
                 if (!told_fail && g_log) {
-                    g_log("spotify: can't record Spotify's sound (%08lx); it plays directly instead", (unsigned long)why);
+                    g_log("spotify: can't record %s's sound (%08lx); it plays directly instead", spotify_state().target == 3 ? "TIDAL" : "Spotify", (unsigned long)why);
                     told_fail = true;
                 }
                 close();
@@ -234,7 +239,7 @@ void run()
         // turned down (never a loud burst while the volume changes).
         if (now >= vol_at) {
             vol_at = now + 200;
-            vol = spotify_mixer_volume();
+            vol = spotify_mixer_volume(spotify_state().target);
             // Recording, but no Spotify sound anywhere for a while: say so once (it plays nowhere the mod can see).
             if (vol >= 0.f) { lost_since = 0; told_lost = false; }
             else if (!lost_since) lost_since = now;

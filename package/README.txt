@@ -210,12 +210,15 @@ sits under your right thumb, leaving the D-pad, bumpers (stations) and A / Cross
 
 Action (wheel open)    Xbox               PlayStation           Keyboard
 ---------------------  -----------------  --------------------  -----------
-Next / previous song   Tap Menu / View    Tap Options / Create  End / Home
-Next / previous source Hold Menu / View   Hold Options / Create Page Down /
-                       for 4 s            for 4 s               Page Up
-Play / pause           Hold RS for 2 s    Hold R3 for 2 s       Pause
-Volume up / down       Y / B              Triangle / Circle     = / -
+Next / previous song   Tap Menu / View    Tap Options / Create  = / -
+Next / previous source Hold Menu / View   Hold Options / Create . / ,
+                       for 4 s            for 4 s
+Play / pause           Hold RS for 2 s    Hold R3 for 2 s       P
+Volume up / down       Y / B              Triangle / Circle     0 / 9
 Fast-forward / rewind  RT / LT            R2 / L2               O / U
+
+The keyboard keys work without opening the wheel and fit any keyboard,
+including 60% ones without Pause, Home, End or Page keys.
 
 A tap changes the song when you let go, so holding never also skips. Change the
 hold times under Controls > Controller - Radio wheel; the controls box shows

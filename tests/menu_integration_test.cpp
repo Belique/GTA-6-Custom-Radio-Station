@@ -286,9 +286,10 @@ int wmain(int argc, wchar_t **argv) {
                 late.pad_wheel_vol_up==xbox.pad_wheel_vol_up && late.pad_wheel_vol_down==xbox.pad_wheel_vol_down &&
                 late.pad_wheel_source==xbox.pad_wheel_source && !late.key_pause && !late.pad_pause);
         const auto keys=parse_config("controls_preset=keyboard\n"+lines);
-        REQUIRE(keys.key_pause==VK_PAUSE && keys.key_next_track==VK_END && keys.key_prev_track==VK_HOME &&
-                keys.key_vol_up==VK_OEM_PLUS && keys.key_vol_down==VK_OEM_MINUS && keys.key_next==VK_NEXT &&
-                keys.key_prev==VK_PRIOR && keys.key_scrub_fwd=='O' && keys.key_scrub_back=='U' && !keys.key_toggle);
+        REQUIRE(keys.key_pause=='P' && keys.key_next_track==VK_OEM_PLUS && keys.key_prev_track==VK_OEM_MINUS &&
+                keys.key_vol_up=='0' && keys.key_vol_down=='9' && keys.key_next==VK_OEM_PERIOD &&
+                keys.key_prev==VK_OEM_COMMA && keys.key_scrub_fwd=='O' && keys.key_scrub_back=='U' &&
+                !keys.key_toggle && !keys.key_shuffle);
         REQUIRE(!keys.pad_wheel_next_track && !keys.pad_wheel_vol_up && !keys.pad_wheel_source && !keys.pad_pause);
         // auto: the keyboard keys and the controller wheel buttons at once; the controls box picks by device.
         const auto both=parse_config("controls_preset=auto\n"+lines);

@@ -312,9 +312,11 @@ const std::vector<ControlsPreset> &controls_presets() {
             {"pad_wheel_vol_down", "B"}, {"pad_wheel_hold_next_source", "START"},
             {"pad_wheel_hold_prev_source", "BACK"}, {"pad_wheel_pause", "RS"}};
         const std::vector<std::pair<std::string, std::string>> keys = {
-            {"key_pause", "PAUSE"}, {"key_next_track", "END"}, {"key_prev_track", "HOME"},
-            {"key_vol_up", "="}, {"key_vol_down", "-"}, {"key_scrub_fwd", "O"}, {"key_scrub_back", "U"},
-            {"key_next_source", "PGDN"}, {"key_prev_source", "PGUP"}};
+            // Fits a 60% keyboard (no Pause, Home, End, Page or arrow keys) and stays clear of the
+            // Vodka runner's keys. Songs on = / - and sources on . / , as GTA V's song and station keys.
+            {"key_pause", "P"}, {"key_next_track", "="}, {"key_prev_track", "-"},
+            {"key_vol_up", "0"}, {"key_vol_down", "9"}, {"key_scrub_fwd", "O"}, {"key_scrub_back", "U"},
+            {"key_next_source", "."}, {"key_prev_source", ","}};
         auto both = pad;
         both.insert(both.end(), keys.begin(), keys.end());
         const Assigned assigned[] = {

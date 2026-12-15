@@ -94,12 +94,14 @@ The controller presets are built for the game's **press and hold D-pad Left** ra
 
 | Action on the open wheel or speaker screen | `xbox` | `dualsense` | `keyboard` |
 | :--- | :--- | :--- | :--- |
-| Next / previous song | Tap Menu / View | Tap Options / Create | End / Home |
-| Next / previous source | Hold Menu / View (4 s) | Hold Options / Create (4 s) | Page Down / Page Up |
-| Volume up / down | Y / B | Triangle / Circle | `=` / `-` |
+| Next / previous song | Tap Menu / View | Tap Options / Create | `=` / `-` |
+| Next / previous source | Hold Menu / View (4 s) | Hold Options / Create (4 s) | `.` / `,` |
+| Volume up / down | Y / B | Triangle / Circle | `0` / `9` |
 | Seek forward / back | RT / LT | R2 / L2 | O / U (hold) |
-| Play / pause | Hold RS (2 s) | Hold R3 (2 s) | Pause |
+| Play / pause | Hold RS (2 s) | Hold R3 (2 s) | P |
 | Custom on/off, shuffle | — | — | — |
+
+The `keyboard` keys fit a 60% keyboard (no Pause, Home, End, Page or arrow keys) and stay clear of the Vodka runner's default keys; songs and sources follow GTA V's song and station keys. O / U are also Vodka's trigger-pressure keys, but only inside its detected minigames.
 
 `auto` has the `keyboard` column and the controller column at the same time. Xbox and DualSense use the same physical buttons, so `auto` works with either; the names on screen follow the controller you pressed last.
 

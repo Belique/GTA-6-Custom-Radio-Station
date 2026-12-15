@@ -219,8 +219,8 @@ const char kDefaultIni[] =
     ";              Right thumb only: no D-pad, bumpers (stations) or A (radio on / off)\n"
     ";   dualsense  the same buttons on a DualSense / DualShock: Options / Create songs (tap) and\n"
     ";              sources (hold), hold R3 play / pause, Triangle / Circle volume, R2 / L2 seek\n"
-    ";   keyboard   keyboard shortcuts only (End / Home songs, = / - volume, PgDn / PgUp source,\n"
-    ";              O / U seek on the wheel, Pause); controller shortcuts unassigned\n"
+    ";   keyboard   keyboard shortcuts only, for any keyboard (60% too): = / - songs, . / , source,\n"
+    ";              P play / pause, 0 / 9 volume, O / U seek on the wheel; controller shortcuts unassigned\n"
     ";   Hold times: pause_hold_seconds (2) and source_hold_seconds (4), further down.\n"
     "; With a preset, the key_ / pad_ lines are ignored and the menu can't rebind them.\n"
     "controls_preset=custom\n"
@@ -2001,7 +2001,16 @@ void VISE_CALL on_tick(void*, double dt)
         logf("custom-radio: Custom radio %s", g_custom_on ? "ON" : "OFF");
         if (g_custom_on) announce();
     }
-    if ((k_next || k_prev) && (g_custom_live || g_custom_here) && g_engine.visible_count() > 1) {
+    // Song/pause buttons only while Custom is tuned AND the car radio is on (state from the last tick).
+    // With game sound also while Custom plays from a speaker or a parked car near you (last tick).
+    // (Custom tuned near you counts even while paused, so the same button resumes it.)
+    // On foot (headphones) the game hands Custom's sound over song by song: between songs (the
+    // silenced DJ line, the next song being recognized) there is a gap of a few seconds with
+    // nothing "heard", and a key pressed then was ignored. Keep taking keys for 10 s after the last
+    // sound there; a car or a speaker tuned to Custom counts as before.
+    const bool custom_selected_prev = g_custom_live || g_custom_here ||
+        (g_game_sound && !in_vehicle && fm::game_audio_custom_heard(10000));
+    if ((k_next || k_prev) && custom_selected_prev && g_engine.visible_count() > 1) {
         if (k_next) g_engine.next_station(); else g_engine.prev_station();
         resume_after_pause("switched source");
         announce();
@@ -2010,10 +2019,6 @@ void VISE_CALL on_tick(void*, double dt)
         g_source_ms = GetTickCount64();
         if (g_cfg.now_playing) { g_np_src_ms = g_source_ms; g_np_src_seq = g_engine.now_playing_seq(); }
     }
-    // Song/pause buttons only while Custom is tuned AND the car radio is on (state from the last tick).
-    // With game sound also while Custom plays from a speaker or a parked car near you (last tick).
-    // (Custom tuned near you counts even while paused, so the same button resumes it.)
-    const bool custom_selected_prev = g_custom_live || g_custom_here;
 
     if (k_pause && custom_selected_prev) { g_user_paused = !g_user_paused; logf("custom-radio: %s", g_user_paused ? "paused" : "playing"); }
     if (k_up!=k_down)

@@ -112,7 +112,7 @@ static int check_native_radio(){
         REQUIRE(help.find("Saves automatically.")==std::string::npos);
     }
     REQUIRE(!field("pad_scrub_hold") && ix("pad_scrub_hold")==n.items().size());
-    REQUIRE(expected==57 && hidden==36);
+    REQUIRE(expected==60 && hidden==36);
     REQUIRE(row("volume").label=="Custom Radio (%)" && row("game_radio_volume").label=="Built-in stations (%)");
     REQUIRE(row("volume").help.find("100%")!=std::string::npos);
     REQUIRE(row("key_pause").label=="Play / pause: Pause");
@@ -121,7 +121,7 @@ static int check_native_radio(){
     REQUIRE(row("now_playing").help.find("\nEvery song:")!=std::string::npos);
     REQUIRE(row("spotify_player").help.find("\nWeb player:")!=std::string::npos);
     REQUIRE(row("world_genre").help.find("\nOff:")!=std::string::npos);
-    std::cout<<"PASS menu copy: 57 settings; separate defaults, controls, options and tips.\n";
+    std::cout<<"PASS menu copy: 60 settings; separate defaults, controls, options and tips.\n";
     REQUIRE(row("volume").current==78 && row("volume").help.find("90%")!=std::string::npos);
     REQUIRE(change("volume",62) && change("volume",63) && !saves);
     REQUIRE(n.update(UINT64_MAX) && saves==1 && data["volume"]=="63");
@@ -245,7 +245,7 @@ static int check_native_radio(){
     }
     REQUIRE(controls==std::vector<std::string>({"PRESET","CONTROLLER - RADIO WHEEL","KEYBOARD SHORTCUTS"}));
     REQUIRE(advanced==std::vector<std::string>({"AUDIO","PLAYBACK","YOUTUBE","SPOTIFY","CONTROLLER - ANYTIME"}));
-    REQUIRE(n.items().size()==59);
+    REQUIRE(n.items().size()==62);
     REQUIRE(change("key_vol_down") && change("record") && n.input("[",false,true) && change("save"));
     REQUIRE(change("key_vol_up") && change("record") && n.input("]",false,true) && change("save"));
     REQUIRE(command(8,"key_vol_up") && data["key_vol_up"]=="=" && data["key_vol_down"]=="[");
@@ -363,6 +363,14 @@ static int check_native_radio(){
     REQUIRE(change("youtube_cache_mb",16384) && !warned("youtube_cache_mb") && n.update(UINT64_MAX));
     REQUIRE(command(6,"youtube_cache_mb") && n.typing() && n.input("2359"));
     REQUIRE(change("save") && data["youtube_cache_mb"]=="2359");
+    // Preload rows follow their mode, and the size slider ends at the cache size.
+    REQUIRE(row("youtube_preload").label=="Preload: Off" && !row("youtube_preload_mb").enabled);
+    REQUIRE(row("youtube_preload_mb").help.find("Set Preload to Size first.")!=std::string::npos);
+    REQUIRE(change("youtube_preload",2) && data["youtube_preload"]=="size");
+    REQUIRE(row("youtube_preload_mb").enabled && !row("youtube_preload_songs").enabled);
+    REQUIRE(row("youtube_preload_mb").maximum==2359-50 && row("youtube_preload_mb").step==50);
+    REQUIRE(change("youtube_preload",1) && row("youtube_preload_songs").enabled && !row("youtube_preload_mb").enabled);
+    REQUIRE(change("youtube_preload",0) && data["youtube_preload"]=="off");
     REQUIRE(ix("custom_logo")==n.items().size() && !change("custom_logo"));
     REQUIRE(data["custom_logo"]=="private.png");
     // UIMeter and its number both read Value. No negative lower bounds

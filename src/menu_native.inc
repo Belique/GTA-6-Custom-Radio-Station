@@ -58,6 +58,9 @@ constexpr Placement settings_order[]={
     {"level_target",advanced_tab,"Audio","Target loudness"},
     {"now_playing_seconds",advanced_tab,"Playback","Now Playing time (ms)"},
     {"youtube_cache_mb",advanced_tab,"YouTube","Cache size (MiB)"},
+    {"youtube_preload",advanced_tab,"YouTube","Preload"},
+    {"youtube_preload_songs",advanced_tab,"YouTube","Preload songs"},
+    {"youtube_preload_mb",advanced_tab,"YouTube","Preload size (MiB)"},
     {"spotify_player",advanced_tab,"Spotify","Player"},
     {"spotify_launch",advanced_tab,"Spotify","Open Spotify if closed"},
     {"spotify_boost",advanced_tab,"Spotify","Spotify boost"},
@@ -243,6 +246,12 @@ void NativePane::refresh(){
                     paragraph("Turn on Spotify in Sources.");
                 else if(key.starts_with("spotify_") && upper(value("spotify_player"))=="BROWSER")
                     paragraph("Set Player to Automatic or Desktop app.");
+                else if(key.starts_with("youtube_preload") && std::atoi(value("youtube_cache_mb").c_str())<=0)
+                    paragraph("Turn on the cache first: set Cache size above 0.");
+                else if(key=="youtube_preload_songs")
+                    paragraph("Set Preload to Songs first.");
+                else if(key=="youtube_preload_mb")
+                    paragraph("Set Preload to Size first.");
                 else if(key=="key_toggle" || key=="pad_toggle")
                     paragraph("Custom Radio already plays when the car radio is off.");
                 else if(menu.audio_path()!=AudioPath::game)
@@ -293,6 +302,14 @@ void NativePane::refresh(){
                     stride=256;
                     if(auto warning=cache_warning(*f,v); !warning.empty())help=warning+"\n\n"+help;
                     if(enabled)paragraph("Select for presets or an exact size.");
+                }else if(f->key=="youtube_preload_mb"){
+                    // Never past the cache: the slider ends at the cache size.
+                    const int cache=std::atoi(menu.setting(*field("youtube_cache_mb")).c_str());
+                    max=std::clamp(std::min(cache,ordinary_cache_mib)-minimum,1,max);
+                    now=std::min(now,max);
+                    stride=50;
+                    if(enabled)paragraph("Current: "+display+" of "+std::to_string(cache)+" MiB cache"
+                        "\nSelect to enter an exact size.");
                 }else if(hold_time(*f)){
                     stride=5;   // half a second
                     if(enabled)paragraph("Current: "+display+"\nSelect to enter a time in seconds.");

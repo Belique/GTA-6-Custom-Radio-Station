@@ -53,6 +53,8 @@ On first use, the mod downloads yt-dlp, Deno and FFmpeg to `tools` (about 150 MB
 
 Removing a link leaves downloaded audio in the cache. The default YouTube cache limit is **2 GiB**. Change it under **Advanced → YouTube**.
 
+**Preload** (also under **Advanced → YouTube**) helps with big playlists, where most songs aren't saved yet and each one has to stream before it plays. When a YouTube source starts, the mod saves its upcoming songs in the background, either a number of songs or a total size (for example 500 MiB), and then goes back to saving just the next few. Songs already saved count, the preload size can't be more than the cache, and it runs once per source each game session. Each saved song is logged as `youtube: saved …` in `radio.log`, with how long it took.
+
 You can also edit `youtube.txt` while playing. Use one link per line. To name a source, put its name before the link, for example `Chill Mix=https://music.youtube.com/playlist?list=…`.
 
 Only download music you're allowed to use. Check [YouTube's terms](https://www.youtube.com/static?template=terms) before using this feature.

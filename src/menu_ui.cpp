@@ -54,7 +54,10 @@ static std::vector<std::string> split(const std::string &s) {
 }
 static bool numeric(const Field &f) { return f.kind == "int" || f.kind == "float"; }
 static bool cache_size(const Field &f) { return f.key=="youtube_cache_mb"; }
-static bool inline_number(const Field &f) { return numeric(f) && !cache_size(f) && f.high>f.low; }
+// The preload size is bounded by the cache, not by its catalog range: use the editor.
+static bool inline_number(const Field &f) {
+    return numeric(f) && !cache_size(f) && f.key!="youtube_preload_mb" && f.high>f.low;
+}
 static constexpr const char *cache_values[]{"0","1024","2048","4096","8192","16384"};
 static constexpr const char *cache_labels[]{"Off","1 GiB","2 GiB","4 GiB","8 GiB","16 GiB","Custom..."};
 static int cache_preset(const std::string &value) {
@@ -106,7 +109,7 @@ static std::string unit(const Field &f) {
     if (k == "scrub_step_seconds" || k == "vol_bar_seconds" || k == "now_playing_seconds" ||
         k == "pause_hold_seconds" || k == "source_hold_seconds")
         return " s";
-    if (k == "youtube_cache_mb")
+    if (k == "youtube_cache_mb" || k == "youtube_preload_mb")
         return " MiB";
     if (k == "level_target")
         return " LUFS";
@@ -172,6 +175,10 @@ static double step(const Field &f) {
     const auto &k = f.key;
     if (k == "youtube_cache_mb")
         return 256;
+    if (k == "youtube_preload_mb")
+        return 50;
+    if (k == "youtube_preload_songs")
+        return 5;
     if (k == "volume" || k == "game_radio_volume" || k == "world_share" || k == "song_max_chars" ||
         k == "outside_range" || k == "radio_range")
         return 5;
@@ -277,6 +284,11 @@ bool Menu::show_field(const Field &f, Tier tier) const {
     if (f.key == "pad_wheel_vol_up" || f.key == "pad_wheel_vol_down" || f.key == "volume_step")
         return get("wheel_volume") == "1";
     if (f.key == "key_toggle" || f.key == "pad_toggle") return upper(get("mode")) != "RADIO_OFF";
+    if (f.key.starts_with("youtube_preload")) {
+        if (std::atoi(get("youtube_cache_mb").c_str()) <= 0) return false;
+        if (f.key == "youtube_preload_songs") return upper(get("youtube_preload")) == "SONGS";
+        if (f.key == "youtube_preload_mb") return upper(get("youtube_preload")) == "SIZE";
+    }
     // A controls preset owns every shortcut; the rows show its bindings until Custom is chosen.
     if (shortcut(f) && preset_active()) return false;
     return true;
@@ -285,8 +297,9 @@ bool Menu::preset_active() const {
     return controls_preset(setting(*field("controls_preset"))) != nullptr;
 }
 void Menu::reload_after(const Field &f) {
-    // Choosing a preset replaces every binding the rows show; reread them all.
-    if (f.key != "controls_preset" || !act.load) return;
+    // Choosing a preset replaces every binding the rows show; reread them all. A smaller
+    // cache can lower the preload size with it.
+    if ((f.key != "controls_preset" && f.key != "youtube_cache_mb") || !act.load) return;
     std::map<std::string, std::string> fresh;
     if (act.load(fresh)) data = std::move(fresh);
 }

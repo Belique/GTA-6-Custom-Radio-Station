@@ -50,6 +50,8 @@ static void apply_live_option(const fm::menu::Field& f) {
     if (f.key=="level_songs" || f.key=="level_mode" || f.key=="level_target")
         fm::level_configure({g_cfg.level_songs,g_cfg.level_target,g_cfg.level_album});
     if (f.key=="youtube_cache_mb") fm::yt_set_cache_limit(g_cfg.yt_cache_mb);
+    if (f.key=="youtube_cache_mb" || f.key.starts_with("youtube_preload"))
+        fm::yt_set_preload(g_cfg.yt_preload,g_cfg.yt_preload_songs,g_cfg.yt_preload_mb);
     apply_spotify_option(f.key);
     if (f.key == "wheel_text" || f.key == "song_max_chars")
         g_song_seq = ~0u;
@@ -102,6 +104,28 @@ static std::string save_options(const std::vector<fm::menu::SettingEdit>& edits)
         if(auto failure=preflight_spotify_option(f.key,edit.after); !failure.empty()) return failure;
         next=fm::menu::edited(next,f.key,edit.after);
     }
+    // The preload size can't be more than the cache. Lowering the cache lowers it with it.
+    bool preload_follows=false;
+    {
+        const auto after=fm::menu::values(next);
+        auto number=[&](const char* key){
+            const auto it=after.find(key);
+            return std::atoi((it==after.end()?fm::menu::field(key)->def:it->second).c_str());
+        };
+        const int cache=number("youtube_cache_mb"),preload=number("youtube_preload_mb");
+        bool sets_preload=false,sets_cache=false;
+        for(const auto& edit:edits){
+            sets_preload|=edit.field->key=="youtube_preload_mb";
+            sets_cache|=edit.field->key=="youtube_cache_mb";
+        }
+        if(sets_preload && cache>0 && preload>cache)
+            return "The preload can't be more than the cache size ("+std::to_string(cache)+" MiB).";
+        const int lowest=int(fm::menu::field("youtube_preload_mb")->low);
+        if(sets_cache && !sets_preload && cache>=lowest && preload>cache){
+            next=fm::menu::edited(next,"youtube_preload_mb",std::to_string(cache));
+            preload_follows=true;
+        }
+    }
     const Config c=parse_config(next);
     if(!fm::menu::replace_file(path,text,next,err))return err;
     // Do not activate unrelated startup-only or externally edited fields.
@@ -112,6 +136,7 @@ static std::string save_options(const std::vector<fm::menu::SettingEdit>& edits)
 #include "menu_live.inc"
 #undef LIVE
     }
+    if(preload_follows)g_cfg.yt_preload_mb=c.yt_preload_mb;
     for(const auto& edit:edits) if(!edit.field->restart)apply_live_option(*edit.field);
     return {};
 }

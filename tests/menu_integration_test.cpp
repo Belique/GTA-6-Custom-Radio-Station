@@ -483,6 +483,36 @@ int wmain(int argc, wchar_t **argv) {
                 shown.find("pad_wheel_vol_up")==shown.end());
         std::cout<<"PASS controls preset: menu shows the preset, saves it for the next start and refuses to rebind; custom restores the lines.\n";
     }
+    {
+        // YouTube preload: saves live, never more than the cache, and a smaller cache lowers it.
+        const auto ini=root/L"radio.ini";
+        const auto before=get(ini);
+        const auto kept=g_cfg;
+        put(ini,fm::menu::edited(fm::menu::edited(before,"youtube_cache_mb","2048"),"youtube_preload_mb","500"));
+        g_cfg.yt_cache_mb=2048;
+        const auto& mode=*fm::menu::field("youtube_preload");
+        const auto& size=*fm::menu::field("youtube_preload_mb");
+        const auto& cache=*fm::menu::field("youtube_cache_mb");
+        auto saved=[&](const char* key){return fm::menu::values(get(ini)).at(key);};
+        const auto refused=save_option(size,"500","3000");
+        REQUIRE(refused.find("cache size (2048 MiB)")!=std::string::npos && saved("youtube_preload_mb")=="500");
+        REQUIRE(save_option(mode,"off","size").empty() && g_cfg.yt_preload==2);
+        REQUIRE(save_option(size,"500","1500").empty() && g_cfg.yt_preload_mb==1500);
+        REQUIRE(save_option(cache,"2048","1024").empty() && g_cfg.yt_cache_mb==1024);
+        REQUIRE(saved("youtube_preload_mb")=="1024" && g_cfg.yt_preload_mb==1024);
+        REQUIRE(save_option(cache,"1024","0").empty() && saved("youtube_preload_mb")=="1024");
+        REQUIRE(!save_options({{&cache,"0","512"},{&size,"1024","600"}}).empty() && saved("youtube_cache_mb")=="0");
+        REQUIRE(save_options({{&cache,"0","512"},{&size,"1024","512"}}).empty() && g_cfg.yt_preload_mb==512);
+        REQUIRE(save_option(mode,"size","songs").empty() && g_cfg.yt_preload==1);
+        REQUIRE(parse_config("youtube_preload=SIZE\nyoutube_preload_songs=5000\nyoutube_preload_mb=1\n").yt_preload==2);
+        REQUIRE(parse_config("youtube_preload_songs=5000\nyoutube_preload_mb=1\n").yt_preload_songs==1000);
+        REQUIRE(parse_config("youtube_preload_mb=1\n").yt_preload_mb==50 && Config{}.yt_preload==0);
+        put(ini,before);
+        g_cfg=kept;
+        fm::yt_set_cache_limit(g_cfg.yt_cache_mb);
+        fm::yt_set_preload(g_cfg.yt_preload,g_cfg.yt_preload_songs,g_cfg.yt_preload_mb);
+        std::cout<<"PASS YouTube preload: saves live, stays within the cache and follows a smaller cache.\n";
+    }
     // Settings save updates the live value but not other pending or unrelated keys.
     REQUIRE(save_option(*fm::menu::field("volume"), "35", "64").empty());
     REQUIRE(g_engine.volume() == 64);

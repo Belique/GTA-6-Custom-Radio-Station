@@ -1277,6 +1277,13 @@ void RadioEngine::worker()
                         if (yt_cached(t.id, have) || yt_downloading(t.id)) yt_prefetch({t.id, next_id});
                         else yt_prefetch({next_id, t.id});
                     }
+                    {
+                        // Preload: this source's songs from this one on, in the order they'll play.
+                        std::vector<std::string> upcoming;
+                        upcoming.reserve(order.size() - cur_pos);
+                        for (size_t i = cur_pos; i < order.size(); ++i) upcoming.push_back((*tracks)[order[i]].id);
+                        yt_preload(narrow(s.name), upcoming);
+                    }
                     if (plex_track(t.id)) {
                         src = open_plex(t, [&] { return !quit_ && station_gen_.load() == gen && station_.load() == st; });
                         if (!src && (quit_ || station_gen_.load() != gen || station_.load() != st)) break;   // you moved on

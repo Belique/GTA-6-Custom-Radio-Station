@@ -282,15 +282,23 @@ bool replace_file(const std::filesystem::path &p, const std::string &old, const 
     }
     return true;
 }
+// Shuffle and Custom on/off stay yours under every preset: assign them any time.
+static bool kept_by_user(const std::string &key) {
+    return key == "key_shuffle" || key == "pad_shuffle" || key == "key_toggle" || key == "pad_toggle";
+}
 const std::vector<std::string> &binding_keys() {
     static const std::vector<std::string> keys = [] {
         std::vector<std::string> k;
         for (auto &f : fields())
-            if (f.kind == "key" || f.kind == "pad")
+            if ((f.kind == "key" || f.kind == "pad") && !kept_by_user(f.key))
                 k.push_back(f.key);
         return k;
     }();
     return keys;
+}
+bool preset_binding(const std::string &key) {
+    const auto &k = binding_keys();
+    return std::find(k.begin(), k.end(), key) != k.end();
 }
 // Only the assigned actions are listed; every other binding key is unassigned in that preset.
 // Controller presets are for the game's hold D-pad Left wheel: the left thumb holds LEFT, so no

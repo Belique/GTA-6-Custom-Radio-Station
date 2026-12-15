@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <thread>
 #include <vector>
 
@@ -49,6 +50,7 @@ struct Preload {
     unsigned long long bytes=0;                   // their size
     bool done=true;
     unsigned gen=0;                               // bumped when the job restarts
+    std::set<std::string> failed;                 // couldn't be saved: skipped this session
 } g_pre;                                          // protected by g_mu
 // Links added while running (yt_add), read by the setup thread after the ones from youtube.txt.
 struct AddJob {
@@ -459,7 +461,11 @@ std::string next_preload()
             gen = g_pre.gen;
         }
         std::wstring have;
-        const bool skip = id.empty() || plex_track(id);
+        bool skip = id.empty() || plex_track(id);
+        {
+            std::lock_guard<std::mutex> lk(g_mu);
+            skip = skip || g_pre.failed.count(id);
+        }
         const bool cached = !skip && yt_cached(id, have);
         if (cached) touch(have);
         const unsigned long long size = cached ? file_size(have) : 0;
@@ -526,6 +532,7 @@ void cacher()
               (unsigned long)code, secs);
             if (preload) {   // skip it, or the preload would retry it forever
                 std::lock_guard<std::mutex> lk(g_mu);
+                g_pre.failed.insert(id);   // and after the next song change too
                 if (g_pre.pos < g_pre.ids.size() && g_pre.ids[g_pre.pos] == id) ++g_pre.pos;
                 if (!g_pre.done && g_pre.pos >= g_pre.ids.size()) finish_preload("no more songs in the source");
             }

@@ -89,7 +89,7 @@ static std::string save_options(const std::vector<fm::menu::SettingEdit>& edits)
     for(const auto& edit:edits){
         const auto& f=*edit.field;
         if(f.tier==fm::menu::Tier::ini) return "This setting is managed in radio.ini.";
-        if(preset && (f.kind=="key" || f.kind=="pad"))
+        if(preset && fm::menu::preset_binding(f.key))
             return "Controls come from the "+preset->name+" preset. Set Controls preset to Custom to change them.";
         if(!fm::menu::valid(f,edit.after)) return "Invalid setting.";
         const auto it=current.find(f.key);

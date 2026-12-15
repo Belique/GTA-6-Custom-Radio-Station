@@ -224,7 +224,8 @@ A tap changes the song when you let go, so holding never also skips. Change the
 hold times under Controls > Controller - Radio wheel; the controls box shows
 them, for example Next source (hold 4s). Holds work in a car and on foot,
 with headphones or at a speaker. While a preset is set, the menu shows its
-bindings greyed out; choose Custom to change them.
+bindings greyed out; choose Custom to change them. Shuffle and Custom on/off
+stay editable under every preset.
 
 IN-GAME SETTINGS
 ----------------

@@ -130,9 +130,9 @@ The controller layout suits the game's **hold D-pad Left** radio wheel. Everythi
 | Volume up / down | Y / B | Triangle / Circle | `0` / `9` |
 | Fast-forward / rewind | RT / LT | R2 / L2 | O / U |
 
-The keyboard keys work without opening the wheel and fit any keyboard, including 60% ones without Pause, Home, End or Page keys. Songs and sources use GTA V's song and station keys. Shuffle and Custom on/off stay unassigned in every preset.
+The keyboard keys work without opening the wheel and fit any keyboard, including 60% ones without Pause, Home, End or Page keys. Songs and sources use GTA V's song and station keys. Shuffle and Custom on/off are never set by a preset: assign your own keys or buttons for them at any time.
 
-A tap changes the song when you let go, so holding never also skips. Change the hold times under **Controls → Controller - Radio wheel**; the controls box shows them, for example **Next source (hold 4s)**. Holds work in a car and on foot, with headphones or at a speaker. While a preset is set, the menu shows its bindings greyed out; choose **Custom** to change them. See [Controls presets](SETTINGS.md#controls-presets) for details.
+A tap changes the song when you let go, so holding never also skips. Change the hold times under **Controls → Controller - Radio wheel**; the controls box shows them, for example **Next source (hold 4s)**. Holds work in a car and on foot, with headphones or at a speaker. While a preset is set, the menu shows its bindings greyed out; choose **Custom** to change them. Shuffle and Custom on/off stay editable. See [Controls presets](SETTINGS.md#controls-presets) for details.
 
 ## In-game settings
 

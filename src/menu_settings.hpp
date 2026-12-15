@@ -44,8 +44,10 @@ struct ControlsPreset {
     std::string name;
     std::vector<std::pair<std::string, std::string>> bindings;
 };
-// Every key_* / pad_* binding field in the catalog, in catalog order.
+// The key_* / pad_* binding fields a preset sets, in catalog order: all of them except shuffle
+// and Custom on/off, which keep their own lines under every preset.
 const std::vector<std::string> &binding_keys();
+bool preset_binding(const std::string &key);
 const std::vector<ControlsPreset> &controls_presets();
 // nullptr for custom, empty or unknown values (case-insensitive): the individual lines apply.
 const ControlsPreset *controls_preset(const std::string &value);

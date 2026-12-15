@@ -743,6 +743,18 @@ static int check_native_radio(){
             REQUIRE(!car.update(true,true,false,995,995,WheelHud::hidden) && car.fade.edge==940);
             REQUIRE(!car.update(true,true,false,1040,1040,WheelHud::hidden) && !car.visible);
             REQUIRE(!car.update(true,true,false,1060,1060,WheelHud::shown) && !car.visible);
+            // A low frame rate spaces the car queries 140-160 ms apart: while the game shows the
+            // wheel it stays open, with no fade edge, until the opener is released.
+            WheelSession slow;
+            REQUIRE(slow.update(true,true,true,2000,2000,WheelHud::shown));
+            REQUIRE(slow.update(true,true,true,2150,2150,WheelHud::shown) && slow.visible);
+            const auto edge=slow.fade.edge;
+            for(uint64_t t=2150;t<3000;t+=150){
+                REQUIRE(slow.update(true,true,true,t,t+140,WheelHud::shown) && slow.visible);
+                REQUIRE(slow.update(true,true,true,t+150,t+150,WheelHud::shown) && slow.fade.edge==edge);
+            }
+            REQUIRE(!slow.update(true,true,false,3000,3010,WheelHud::shown));
+            REQUIRE(!slow.update(true,true,true,3000,3200,WheelHud::unknown));
             WheelSession sp;
             REQUIRE(sp.update(true,false,false,1100,1110,WheelHud::hidden) && sp.fade.edge==1100);
             REQUIRE(sp.update(true,false,false,1100,1120,WheelHud::shown) && sp.speaker_hud);

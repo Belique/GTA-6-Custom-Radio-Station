@@ -290,7 +290,7 @@ bool Menu::show_field(const Field &f, Tier tier) const {
         if (f.key == "youtube_preload_mb") return upper(get("youtube_preload")) == "SIZE";
     }
     // A controls preset owns every shortcut; the rows show its bindings until Custom is chosen.
-    if (shortcut(f) && preset_active()) return false;
+    if (shortcut(f) && preset_active() && preset_binding(f.key)) return false;
     return true;
 }
 bool Menu::preset_active() const {

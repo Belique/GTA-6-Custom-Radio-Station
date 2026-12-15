@@ -12,6 +12,9 @@ Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTu
 ### Unreleased — YouTube preload
 
 - **Preload** under **Advanced → YouTube** saves a big playlist's upcoming songs as soon as its source starts, so skipping plays at once instead of waiting for each song to stream. Choose **Songs** (how many) or **Size** (how much, up to your cache size), and the mod then goes back to saving just the next few songs. Songs you already have count toward it.
+- **Shuffle and Custom on/off stay yours.** Presets no longer lock them: assign a key or button any time.
+- **No more flickering wheel in the car.** At a low frame rate the car wheel overlay closed and reopened several times a second, and wheel taps were sometimes lost. It now stays open while the game shows the wheel.
+- **Volume keys show the volume.** The bar appears on the open wheel, or a short note when it's closed.
 - **Keyboard keys with headphones.** On foot, song, source and pause keys no longer get ignored for a few seconds between songs.
 - `radio.log` now shows how long each YouTube download took, or why it failed: `youtube: saved … in 6.2 s (4.1 MiB)`.
 

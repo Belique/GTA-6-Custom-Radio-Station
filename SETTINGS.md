@@ -88,7 +88,7 @@ Choose **Controls preset** at the top of **Settings → Controls**, or set `cont
 | `dualsense` | The same controls on a DualSense, DualSense Edge or DualShock 4, written with PlayStation names. |
 | `keyboard` | Keyboard shortcuts only. All controller shortcuts are unassigned, and the controls box and seek bar show no controller buttons. The triggers still seek if you pick up a controller. |
 
-A preset is a complete, clean set: it assigns every binding, and anything not listed for it is unassigned. While a preset is selected, the `key_*` and `pad_*` lines are ignored and the menu shows the preset's bindings greyed out; choose **Custom** to change them. **Restore all** on Controls first sets the preset back to Custom and keeps your own bindings. Your own lines stay in the file for when you return to `custom`.
+A preset is a complete, clean set: it assigns every binding except shuffle and Custom on/off, and anything not listed for it is unassigned. While a preset is selected, the other `key_*` and `pad_*` lines are ignored and the menu shows the preset's bindings greyed out; choose **Custom** to change them. `key_shuffle`, `pad_shuffle`, `key_toggle` and `pad_toggle` always come from your own lines, so you can assign them under any preset. **Restore all** on Controls first sets the preset back to Custom and keeps your own bindings. Your own lines stay in the file for when you return to `custom`.
 
 The controller presets are built for the game's **press and hold D-pad Left** radio wheel. Your left thumb stays on D-pad Left, so the other D-pad directions are out of reach. On the open wheel the bumpers change stations and A / Cross turns the radio on and off. So the presets never use the D-pad, the bumpers, the left stick or A / Cross. Everything sits under your right thumb. The two centre buttons change songs with a tap and sources with a hold; the face buttons change volume, and holding R3 pauses:
 
@@ -99,7 +99,7 @@ The controller presets are built for the game's **press and hold D-pad Left** ra
 | Volume up / down | Y / B | Triangle / Circle | `0` / `9` |
 | Seek forward / back | RT / LT | R2 / L2 | O / U (hold) |
 | Play / pause | Hold RS (2 s) | Hold R3 (2 s) | P |
-| Custom on/off, shuffle | — | — | — |
+| Custom on/off, shuffle | Your own | Your own | Your own |
 
 The `keyboard` keys fit a 60% keyboard (no Pause, Home, End, Page or arrow keys) and stay clear of the Vodka runner's default keys; songs and sources follow GTA V's song and station keys. O / U are also Vodka's trigger-pressure keys, but only inside its detected minigames.
 

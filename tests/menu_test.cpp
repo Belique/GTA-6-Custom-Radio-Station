@@ -245,7 +245,13 @@ int main(int argc, char **argv) {
         // Every preset is a complete, valid binding set, built for the hold D-pad Left radio wheel.
         size_t bindings = 0;
         for (auto &f : fields()) bindings += f.kind == "key" || f.kind == "pad";
-        T(binding_keys().size() == bindings && bindings == 28);
+        T(bindings == 28);
+        // Shuffle and Custom on/off stay the user's own under every preset.
+        for (const char *kept : {"key_shuffle", "pad_shuffle", "key_toggle", "pad_toggle"})
+            T(field(kept) && !preset_binding(kept));
+        T(preset_binding("key_pause") && preset_binding("pad_wheel_vol_up"));
+        bindings = binding_keys().size();
+        T(bindings == 24);
         std::string choices = "custom";
         for (auto &p : controls_presets()) {
             choices += "|" + p.name;

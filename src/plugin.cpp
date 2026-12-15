@@ -222,7 +222,8 @@ const char kDefaultIni[] =
     ";   keyboard   keyboard shortcuts only, for any keyboard (60% too): = / - songs, . / , source,\n"
     ";              P play / pause, 0 / 9 volume, O / U seek on the wheel; controller shortcuts unassigned\n"
     ";   Hold times: pause_hold_seconds (2) and source_hold_seconds (4), further down.\n"
-    "; With a preset, the key_ / pad_ lines are ignored and the menu can't rebind them.\n"
+    "; With a preset, the key_ / pad_ lines are ignored and the menu can't rebind them,\n"
+    "; except shuffle and Custom on/off (key_ / pad_shuffle, key_ / pad_toggle): always your own.\n"
     "controls_preset=custom\n"
     ";\n"
     "; mode = wheel      pick Custom on the radio wheel; no shortcut needed\n"
@@ -1271,7 +1272,11 @@ struct WheelSession {
             *this={};
             return false;
         }
-        const uint64_t timeout=car ? car_timeout_ms : speaker_timeout_ms;
+        // In a car the song queries usually come every frame, but at a low frame rate they can
+        // be 120-160 ms apart: the wheel then flickered closed and open. While the game itself
+        // shows the wheel, allow the speaker's gap and stay open between queries.
+        const bool shown=car && hud==fm::WheelHud::shown;
+        const uint64_t timeout=car && !shown ? car_timeout_ms : speaker_timeout_ms;
         const uint64_t age=now-seen;
         if(first && (speaker==car || seen<last))*this={};
         // Pressing the opener can precede the game's hold threshold. Do not
@@ -1310,7 +1315,7 @@ struct WheelSession {
         // A speaker signal already identifies the Custom song-line request.
         // Waiting for its next update could miss the entire native ramp.
         if(speaker || seen!=first)visible=true;
-        return fresh;
+        return fresh || (shown && visible);
     }
 };
 
@@ -1390,7 +1395,8 @@ struct WheelSeek {
 // Neither a nearby radio nor quick-select alone is permission to seek.
 static uint64_t seek_sample(const WheelSession& session,bool car,bool menu_open,bool custom,
                             fm::WheelHud hud,uint64_t seen,uint64_t now){
-    if(car)return menu_open && custom ? seen : 0;
+    // The car wheel the game shows is open now, between its song queries too.
+    if(car)return menu_open && custom ? (hud==fm::WheelHud::shown ? now : seen) : 0;
     if(!seen || now<seen || session.fade.exiting)return 0;
     if(session.visible && session.speaker && session.speaker_hud &&
        hud==fm::WheelHud::shown && now-seen<WheelSession::speaker_timeout_ms)return now;
@@ -2021,8 +2027,6 @@ void VISE_CALL on_tick(void*, double dt)
     }
 
     if (k_pause && custom_selected_prev) { g_user_paused = !g_user_paused; logf("custom-radio: %s", g_user_paused ? "paused" : "playing"); }
-    if (k_up!=k_down)
-        volume_saves.adjust(true,k_up?5:-5,GetTickCount64());
 
     // Observe the game's wheel and speaker queries even if text replacement
     // is off. The observer returns the original labels in compatibility mode.
@@ -2255,9 +2259,9 @@ void VISE_CALL on_tick(void*, double dt)
         const auto sample=seek_sample(session,in_vehicle,menu_open,g_custom_live,hud,menu_seen,now);
         // On foot (headphones, speakers) the song queries come in bursts with gaps of up to
         // 400 ms while the wheel stays on screen, so a 2-4 s hold would be cancelled by the first
-        // gap. Use the shown speaker HUD there, as seeking does; in a car the queries are steady.
-        const bool wheel_buttons=in_vehicle ? wheel_input_open(wheel,menu_seen,now)
-                                            : wheel_input_open(sample!=0,sample,now);
+        // gap. Use the shown HUD there, as seeking does; in a car too, where a low frame rate
+        // spaces the queries out past the 120 ms check and taps were sometimes lost.
+        const bool wheel_buttons=wheel_input_open(sample!=0,sample,now);
         held_on_wheel=wheel_holds.poll(input && wheel_buttons,g_pad_now,now);
         const int step=track_step((k_ntrack && selected_for_skip) || held_on_wheel.next_song,
                                   (k_ptrack && selected_for_skip) || held_on_wheel.prev_song,
@@ -2481,6 +2485,14 @@ void VISE_CALL on_tick(void*, double dt)
             g_vol_ms = GetTickCount64();
             g_vol_shown = volume_saves.adjust(g_custom_live || speaker_input,d,g_vol_ms);
         }
+    }
+    // Volume keys work with the wheel open or closed. They changed the volume without showing
+    // anything, which looked like they did nothing: show the wheel's volume bar when the wheel
+    // is open, or a short note otherwise.
+    if (k_up != k_down) {
+        g_vol_ms = GetTickCount64();
+        g_vol_shown = volume_saves.adjust(true, k_up ? 5 : -5, g_vol_ms);
+        if (!session.visible) note("Custom Radio volume " + std::to_string(g_vol_shown) + "%");
     }
     if (g_song_state == 0 && g_cfg.wheel_mode &&
         (g_cfg.song_bar || g_cfg.wheel_volume || g_cfg.show_controls || g_cfg.now_playing)) {

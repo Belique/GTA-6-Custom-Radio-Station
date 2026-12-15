@@ -290,6 +290,10 @@ int wmain(int argc, wchar_t **argv) {
                 keys.key_vol_up=='0' && keys.key_vol_down=='9' && keys.key_next==VK_OEM_PERIOD &&
                 keys.key_prev==VK_OEM_COMMA && keys.key_scrub_fwd=='O' && keys.key_scrub_back=='U' &&
                 !keys.key_toggle && !keys.key_shuffle);
+        // Shuffle and Custom on/off keep their own lines under a preset.
+        const auto kept=parse_config("controls_preset=keyboard\nkey_shuffle=M\npad_toggle=LB+Y\nkey_toggle=B\n");
+        REQUIRE(kept.key_shuffle=='M' && kept.key_toggle=='B' &&
+                kept.pad_toggle==(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_Y) && kept.key_pause=='P');
         REQUIRE(!keys.pad_wheel_next_track && !keys.pad_wheel_vol_up && !keys.pad_wheel_source && !keys.pad_pause);
         // auto: the keyboard keys and the controller wheel buttons at once; the controls box picks by device.
         const auto both=parse_config("controls_preset=auto\n"+lines);

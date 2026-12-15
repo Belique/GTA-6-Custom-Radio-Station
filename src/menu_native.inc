@@ -236,7 +236,7 @@ void NativePane::refresh(){
                 }
             }
             if(!enabled){
-                if(shortcut(*f) && menu.preset_active())
+                if(shortcut(*f) && menu.preset_active() && preset_binding(key))
                     paragraph("Set Controls preset to Custom to change this.");
                 else if(key.starts_with("pad_wheel_vol_") || key=="volume_step")
                     paragraph("Turn on \"Wheel volume controls\" first.");
@@ -368,7 +368,7 @@ void NativePane::restore(const Field* f,std::string from){
     // Custom and leave them. Your own shortcuts then reappear and can be reset in turn.
     const bool preset=menu.preset_active();
     for(const auto* entry:pages[current_tab]){
-        if(preset && shortcut(*entry))continue;
+        if(preset && preset_binding(entry->key))continue;
         if((!f || entry==f) && differs_from_default(*entry,menu.setting(*entry)))
             edits.push_back({entry,menu.setting(*entry),entry->def});
     }

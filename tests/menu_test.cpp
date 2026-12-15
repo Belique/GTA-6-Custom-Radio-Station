@@ -165,13 +165,14 @@ int main(int argc, char **argv) {
     T(field("radio_clock")->label=="Radio Clock" && field("radio_clock")->def=="1");
     T(field("pause_when_unfocused")->label=="Pause when unfocused" && field("pause_when_unfocused")->def=="0");
     T(values(cfg).at("radio_clock")=="1" && values(cfg).at("pause_when_unfocused")=="0");
-    T(keys.size() == 87 && !keys.count("pad_scrub_hold"));
+    T(keys.size() == 88 && !keys.count("pad_scrub_hold"));
     T(keys.count("key_add_youtube") == 0 && keys.count("pad_add_youtube") == 0);
     T(field("now_playing") && field("now_playing")->def == "1" && valid(*field("now_playing"), "2"));
     T(field("now_playing_x")->tier == Tier::ini && field("now_playing_y")->tier == Tier::ini);
     for (const char *k : {"silence_clone", "mute_game_radio", "play_outside_car", "outside_range", "outside_volume",
                           "car_muffle", "play_from_radios", "radio_range", "radio_volume", "spatial_sound", "mode",
-                          "game_sound", "media_slider", "station_icon", "youtube_auto_update", "custom_logo"})
+                          "game_sound", "media_slider", "station_icon", "youtube_auto_update", "custom_logo",
+                          "controls_preset"})
         T(field(k) && field(k)->tier == Tier::ini);
     for (const char *k : {"level_mode", "level_target", "music_boost", "spotify_player", "spotify_boost", "volume_step",
                           "youtube_cache_mb", "key_toggle"})
@@ -186,6 +187,39 @@ int main(int argc, char **argv) {
         T(packaged.count(key) || key == "media_slider" || key == "speaker_bar_x" || key == "speaker_bar_y" ||
           key == "apple_music" || key == "apple_music_player" || key == "apple_music_launch");
     T(!field("key_menu") && !field("pad_menu"));
+    {
+        // Every preset is a complete, valid binding set, built for the hold D-pad Left radio wheel.
+        size_t bindings = 0;
+        for (auto &f : fields()) bindings += f.kind == "key" || f.kind == "pad";
+        T(binding_keys().size() == bindings && bindings == 25);
+        std::string choices = "custom";
+        for (auto &p : controls_presets()) {
+            choices += "|" + p.name;
+            T(p.bindings.size() == bindings);
+            for (size_t i = 0; i < bindings; ++i) {
+                const auto &[key, value] = p.bindings[i];
+                T(key == binding_keys()[i] && valid(*field(key), value));
+                const bool pad = field(key)->kind == "pad";
+                // A preset only binds its own device: no stray keyboard keys on a controller preset.
+                T(value.empty() || pad == (p.name != "keyboard"));
+                if (!pad || value.empty()) continue;
+                T(key.starts_with("pad_wheel_"));   // wheel closed = driving: no anytime pad shortcuts
+                for (const char *busy : {"LEFT", "RIGHT", "UP", "DOWN", "LS", "RS", "L3", "R3", "A", "CROSS"}) {
+                    std::string chord = "+" + value + "+";
+                    T(chord.find(std::string("+") + busy + "+") == std::string::npos);
+                }
+            }
+        }
+        T(field("controls_preset")->choices == choices && field("controls_preset")->def == "custom");
+        T(controls_preset(" XBox ") && controls_preset(" XBox ")->name == "xbox");
+        T(!controls_preset("custom") && !controls_preset("") && !controls_preset("xbox360"));
+        std::map<std::string, std::string> m{{"controls_preset", "dualsense"}, {"pad_wheel_vol_up", "UP"}, {"volume", "5"}};
+        apply_controls_preset(m);
+        T(m.at("pad_wheel_vol_up") == "TRIANGLE" && m.at("key_pause").empty() && m.at("volume") == "5");
+        m = {{"controls_preset", "custom"}, {"pad_wheel_vol_up", "UP"}};
+        apply_controls_preset(m);
+        T(m.size() == 2 && m.at("pad_wheel_vol_up") == "UP");
+    }
     T(!packaged.count("key_menu") && !packaged.count("pad_menu"));
     T(!valid(*field("volume"), "nan"));
     T(!valid(*field("volume"), "1.5"));

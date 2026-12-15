@@ -76,8 +76,40 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 
 ## Controls
 
+### Controls presets
+
+`controls_preset` is the first setting in a new `radio.ini`. An update adds it to the end of an existing file instead; you can move the line. It decides where every shortcut comes from. Restart the game after changing it.
+
+| Value | What you get |
+| --- | --- |
+| `custom` | The default. Uses the individual `key_*` and `pad_*` lines below, which the in-game menu edits. |
+| `xbox` | Xbox controller radio wheel controls only. |
+| `dualsense` | The same controls on a DualSense, DualSense Edge or DualShock 4, written with PlayStation names. |
+| `keyboard` | Keyboard shortcuts only. All controller shortcuts are unassigned. |
+
+A preset is a complete, clean set: it assigns every binding, and anything not listed for it is unassigned. While a preset is selected, the `key_*` and `pad_*` lines are ignored, the menu shows the preset's bindings, and rebinding in the menu explains how to switch back to `custom`. Your own lines stay in the file for when you return to `custom`.
+
+The controller presets are built for the game's **press and hold D-pad Left** radio wheel. Your left thumb stays on D-pad Left, so the wheel controls avoid the D-pad, both sticks and A / Cross, and use the bumpers and the other face buttons:
+
+| Action on the open wheel or speaker screen | `xbox` | `dualsense` | `keyboard` |
+| :--- | :--- | :--- | :--- |
+| Next / previous song | RB / LB | R1 / L1 | End / Home |
+| Volume up / down | Y / B | Triangle / Circle | `=` / `-` |
+| Next source | X | Square | Page Down |
+| Previous source | — | — | Page Up |
+| Seek forward / back | RT / LT | R2 / L2 | O / U (hold) |
+| Play / pause | — | — | Pause |
+| Custom on/off, shuffle | — | — | — |
+
+Seeking with the triggers is built in and works the same in every preset. The controller presets leave the shortcuts for when the wheel is closed unassigned, because those would fire while you drive. Keyboard song, volume, source and pause keys work without the wheel, as described below. The preset doesn't change **Controller icons**: choose PlayStation there if your DualSense appears as an Xbox controller.
+
+If the game is set to open the radio wheel with a single **press** of D-pad Left instead of holding it, the mod currently only accepts controller wheel controls while D-pad Left is held down.
+
+### All bindings
+
 | Key | Where | Default | What it does |
 | --- | --- | --- | --- |
+| `controls_preset` | INI only | `custom` | Takes every shortcut from the `xbox`, `dualsense` or `keyboard` preset. `custom` uses the binding lines below. Read at startup. |
 | `key_toggle` | Settings | Unassigned | Optional in wheel mode. LarpCity uses F8 for vehicle camera auto-centering. |
 | `key_pause` | Settings | `PAUSE` | Pauses or resumes the current Custom source. |
 | `key_next_track` | Settings | `END` | Skips to the next track in the current source. |

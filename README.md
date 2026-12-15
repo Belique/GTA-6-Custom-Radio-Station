@@ -105,6 +105,8 @@ DualSense, DualSense Edge and DualShock 4 work directly without DSX or DS4Window
 
 **Seeking:** With Custom playing, release the accelerator or brake before using the triggers. A light press or a keyboard step moves one second. A full press moves five seconds by default. Adjust **Seek step** under **Controls → Controller - Radio wheel**. Hold to repeat. Live streams can't seek. Spotify controls depend on the player.
 
+**Presets:** Set `controls_preset` at the top of `radio.ini` to `xbox`, `dualsense` or `keyboard` to replace every shortcut with a clean preset, then restart. The controller presets suit the game's hold D-pad Left radio wheel: RB / LB (R1 / L1) change songs, Y / B (Triangle / Circle) change volume and X (Square) switches source. `custom`, the default, keeps your own bindings. See [Controls presets](SETTINGS.md#controls-presets).
+
 **Rebinding:** Select the action under **Controls** or **Advanced → Controller - Anytime**. Choose **Change key** or **Change button**, release the controls, then press your new key or button combination. Review it and choose **Save**. Don't include the button that opens the wheel in a wheel binding.
 
 ## In-game settings

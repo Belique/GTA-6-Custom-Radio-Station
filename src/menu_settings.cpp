@@ -282,4 +282,71 @@ bool replace_file(const std::filesystem::path &p, const std::string &old, const 
     }
     return true;
 }
+const std::vector<std::string> &binding_keys() {
+    static const std::vector<std::string> keys = [] {
+        std::vector<std::string> k;
+        for (auto &f : fields())
+            if (f.kind == "key" || f.kind == "pad")
+                k.push_back(f.key);
+        return k;
+    }();
+    return keys;
+}
+// Only the assigned actions are listed; every other binding key is unassigned in that preset.
+// Controller presets never bind LEFT (the wheel opener), the other D-pad directions (the left
+// thumb is holding LEFT), the sticks, or A; triggers stay the fixed wheel seek controls.
+// "Anytime" controller shortcuts stay unassigned: with the wheel closed they would fire while
+// driving. Xbox and DualSense share one physical layout; DualSense uses PlayStation names.
+const std::vector<ControlsPreset> &controls_presets() {
+    static const std::vector<ControlsPreset> presets = [] {
+        struct Assigned {
+            const char *name;
+            std::vector<std::pair<std::string, std::string>> set;
+        };
+        const Assigned assigned[] = {
+            {"xbox",
+             {{"pad_wheel_next_track", "RB"}, {"pad_wheel_prev_track", "LB"}, {"pad_wheel_vol_up", "Y"},
+              {"pad_wheel_vol_down", "B"}, {"pad_wheel_source", "X"}}},
+            {"dualsense",
+             {{"pad_wheel_next_track", "R1"}, {"pad_wheel_prev_track", "L1"}, {"pad_wheel_vol_up", "TRIANGLE"},
+              {"pad_wheel_vol_down", "CIRCLE"}, {"pad_wheel_source", "SQUARE"}}},
+            {"keyboard",
+             {{"key_pause", "PAUSE"}, {"key_next_track", "END"}, {"key_prev_track", "HOME"},
+              {"key_vol_up", "="}, {"key_vol_down", "-"}, {"key_scrub_fwd", "O"}, {"key_scrub_back", "U"},
+              {"key_next_source", "PGDN"}, {"key_prev_source", "PGUP"}}},
+        };
+        std::vector<ControlsPreset> out;
+        for (auto &a : assigned) {
+            ControlsPreset p{a.name, {}};
+            for (auto &key : binding_keys()) {
+                std::string value;
+                for (auto &kv : a.set)
+                    if (kv.first == key)
+                        value = kv.second;
+                p.bindings.emplace_back(key, value);
+            }
+            out.push_back(std::move(p));
+        }
+        return out;
+    }();
+    return presets;
+}
+const ControlsPreset *controls_preset(const std::string &value) {
+    auto v = lower(value);
+    auto a = v.find_first_not_of(" \t");
+    auto b = v.find_last_not_of(" \t");
+    v = a == v.npos ? std::string{} : v.substr(a, b - a + 1);
+    for (auto &p : controls_presets())
+        if (p.name == v)
+            return &p;
+    return nullptr;
+}
+void apply_controls_preset(std::map<std::string, std::string> &values) {
+    auto it = values.find("controls_preset");
+    const auto *p = it == values.end() ? nullptr : controls_preset(it->second);
+    if (!p)
+        return;
+    for (auto &kv : p->bindings)
+        values[kv.first] = kv.second;
+}
 } // namespace fm::menu

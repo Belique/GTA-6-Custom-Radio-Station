@@ -199,6 +199,17 @@ struct Config {
 const char kDefaultIni[] =
     "; GTA6 Custom Radio - settings\n"
     ";\n"
+    "; Controls preset: where every shortcut comes from (all key_ and pad_ lines below).\n"
+    ";   custom     use the key_ / pad_ lines below (the default; the in-game menu edits these)\n"
+    ";   xbox       Xbox controller wheel controls only, for the hold D-pad Left radio wheel:\n"
+    ";              RB / LB next / previous song, Y / B volume, X next source, RT / LT seek\n"
+    ";   dualsense  the same buttons on a DualSense / DualShock: R1 / L1 songs, Triangle / Circle\n"
+    ";              volume, Square source, R2 / L2 seek\n"
+    ";   keyboard   keyboard shortcuts only (End / Home songs, = / - volume, PgDn / PgUp source,\n"
+    ";              O / U seek on the wheel, Pause); controller shortcuts unassigned\n"
+    "; With a preset, the key_ / pad_ lines are ignored and the menu can't rebind them.\n"
+    "controls_preset=custom\n"
+    ";\n"
     "; mode = wheel      pick Custom on the radio wheel; no shortcut needed\n"
     "; mode = hotkey     assign key_toggle or pad_toggle first, then use it in a vehicle\n"
     "; mode = radio_off  Custom plays whenever the game radio is set to OFF on the radio wheel\n"
@@ -515,6 +526,8 @@ void add_missing_ini_keys(const std::wstring& path)
     for_each_line(kDefaultIni, [&](const std::string& raw) {
         const std::string line = trim(raw);
         if (line.empty()) return;
+        // A bare ";" separates blocks: drop what came before, such as the file's title line.
+        if (line == ";") { notes.clear(); return; }
         if (line[0] == ';') { notes += raw + "\n"; return; }
         const size_t eq = line.find('=');
         if (eq == std::string::npos) { notes.clear(); return; }
@@ -543,10 +556,42 @@ T bounded_setting(const char* name, const std::string& text, T fallback)
     return static_cast<T>(std::clamp(value, spec->low, spec->high));
 }
 
+// key_* / pad_* bindings, from the INI lines or from controls_preset. True when k is one of them.
+bool parse_binding(Config& c, const std::string& k, const std::string& v)
+{
+    if (k == "KEY_TOGGLE") { c.key_toggle = parse_key(v); return true; }
+    if (k == "KEY_NEXT" || k == "KEY_NEXT_SOURCE") { c.key_next = parse_key(v); return true; }
+    if (k == "KEY_PREV" || k == "KEY_PREV_SOURCE") { c.key_prev = parse_key(v); return true; }
+    if (k == "KEY_PAUSE") { c.key_pause = parse_key(v); return true; }
+    if (k == "KEY_NEXT_TRACK" || k == "KEY_SKIP") { c.key_next_track = parse_key(v); return true; }
+    if (k == "KEY_PREV_TRACK") { c.key_prev_track = parse_key(v); return true; }
+    if (k == "KEY_VOL_UP") { c.key_vol_up = parse_key(v); return true; }
+    if (k == "KEY_VOL_DOWN") { c.key_vol_down = parse_key(v); return true; }
+    if (k == "PAD_TOGGLE") { c.pad_toggle = parse_pad(v); return true; }
+    if (k == "PAD_NEXT" || k == "PAD_NEXT_SOURCE") { c.pad_next = parse_pad(v); return true; }
+    if (k == "PAD_PREV" || k == "PAD_PREV_SOURCE") { c.pad_prev = parse_pad(v); return true; }
+    if (k == "PAD_WHEEL_SOURCE") { c.pad_wheel_source = parse_pad(v); return true; }
+    if (k == "PAD_WHEEL_NEXT_TRACK") { c.pad_wheel_next_track = parse_pad(v); return true; }
+    if (k == "PAD_WHEEL_PREV_TRACK") { c.pad_wheel_prev_track = parse_pad(v); return true; }
+    if (k == "PAD_PAUSE") { c.pad_pause = parse_pad(v); return true; }
+    if (k == "PAD_NEXT_TRACK" || k == "PAD_SKIP") { c.pad_next_track = parse_pad(v); return true; }
+    if (k == "PAD_PREV_TRACK") { c.pad_prev_track = parse_pad(v); return true; }
+    if (k == "PAD_VOL_UP") { c.pad_vol_up = parse_pad(v); return true; }
+    if (k == "PAD_VOL_DOWN") { c.pad_vol_down = parse_pad(v); return true; }
+    if (k == "PAD_SHUFFLE") { c.pad_shuffle = parse_pad(v); return true; }
+    if (k == "KEY_SCRUB_FWD") { c.key_scrub_fwd = parse_key(v); return true; }
+    if (k == "KEY_SCRUB_BACK") { c.key_scrub_back = parse_key(v); return true; }
+    if (k == "KEY_SHUFFLE") { c.key_shuffle = parse_key(v); return true; }
+    if (k == "PAD_WHEEL_VOL_UP") { c.pad_wheel_vol_up = parse_pad(v); return true; }
+    if (k == "PAD_WHEEL_VOL_DOWN") { c.pad_wheel_vol_down = parse_pad(v); return true; }
+    return false;
+}
+
 Config parse_config(const std::string& text)
 {
     // Menu saves retain a UTF-8 BOM on disk. Parse the same first key as read_text().
     Config c;
+    const fm::menu::ControlsPreset* preset = nullptr;   // last controls_preset line wins
     bool first = true;
     for_each_line(text, [&](const std::string& raw) {
         const std::string line = trim(first && raw.starts_with("\xef\xbb\xbf") ? raw.substr(3) : raw);
@@ -556,7 +601,9 @@ Config parse_config(const std::string& text)
         if (eq == std::string::npos) return;
         const std::string k = upper(trim(line.substr(0, eq)));
         const std::string v = trim(line.substr(eq + 1));
-        if (k == "MODE") {
+        if (parse_binding(c, k, v)) return;
+        if (k == "CONTROLS_PRESET") preset = fm::menu::controls_preset(v);
+        else if (k == "MODE") {
             c.radio_off_mode = upper(v) == "RADIO_OFF";
             c.wheel_mode = upper(v) == "WHEEL";
         }
@@ -576,20 +623,6 @@ Config parse_config(const std::string& text)
         else if (k == "WHEEL_TEXT")
             c.wheel_text = v.size() >= 2 && v.front() == '"' && v.back() == '"' ? v.substr(1, v.size() - 2) : v;
         else if (k == "SONG_MAX_CHARS") c.song_max_chars = bounded_setting("song_max_chars", v, c.song_max_chars);
-        else if (k == "KEY_TOGGLE") c.key_toggle = parse_key(v);
-        else if (k == "KEY_NEXT" || k == "KEY_NEXT_SOURCE") c.key_next = parse_key(v);
-        else if (k == "KEY_PREV" || k == "KEY_PREV_SOURCE") c.key_prev = parse_key(v);
-        else if (k == "KEY_PAUSE") c.key_pause = parse_key(v);
-        else if (k == "KEY_NEXT_TRACK" || k == "KEY_SKIP") c.key_next_track = parse_key(v);
-        else if (k == "KEY_PREV_TRACK") c.key_prev_track = parse_key(v);
-        else if (k == "KEY_VOL_UP") c.key_vol_up = parse_key(v);
-        else if (k == "KEY_VOL_DOWN") c.key_vol_down = parse_key(v);
-        else if (k == "PAD_TOGGLE") c.pad_toggle = parse_pad(v);
-        else if (k == "PAD_NEXT" || k == "PAD_NEXT_SOURCE") c.pad_next = parse_pad(v);
-        else if (k == "PAD_PREV" || k == "PAD_PREV_SOURCE") c.pad_prev = parse_pad(v);
-        else if (k == "PAD_WHEEL_SOURCE") c.pad_wheel_source = parse_pad(v);
-        else if (k == "PAD_WHEEL_NEXT_TRACK") c.pad_wheel_next_track = parse_pad(v);
-        else if (k == "PAD_WHEEL_PREV_TRACK") c.pad_wheel_prev_track = parse_pad(v);
         else if (k == "SPOTIFY") c.spotify = atoi(v.c_str()) != 0;
         else if (k == "SPOTIFY_PLAYER") { c.spotify_player = v; for (auto& ch : c.spotify_player) ch = (char)tolower((unsigned char)ch); }
         else if (k == "SPOTIFY_LAUNCH") c.spotify_launch = atoi(v.c_str()) != 0;
@@ -608,16 +641,7 @@ Config parse_config(const std::string& text)
         else if (k == "YOUTUBE_AUTO_DOWNLOAD") c.yt_auto_download = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_UPDATE") c.yt_auto_update = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_CACHE_MB") c.yt_cache_mb = atoi(v.c_str());
-        else if (k == "PAD_PAUSE") c.pad_pause = parse_pad(v);
-        else if (k == "PAD_NEXT_TRACK" || k == "PAD_SKIP") c.pad_next_track = parse_pad(v);
-        else if (k == "PAD_PREV_TRACK") c.pad_prev_track = parse_pad(v);
-        else if (k == "PAD_VOL_UP") c.pad_vol_up = parse_pad(v);
-        else if (k == "PAD_VOL_DOWN") c.pad_vol_down = parse_pad(v);
-        else if (k == "PAD_SHUFFLE") c.pad_shuffle = parse_pad(v);
         else if (k == "SCRUB_STEP_SECONDS") c.scrub_step = std::clamp(atoi(v.c_str()), 1, fm::menu::max_seek_step_seconds);
-        else if (k == "KEY_SCRUB_FWD") c.key_scrub_fwd = parse_key(v);
-        else if (k == "KEY_SCRUB_BACK") c.key_scrub_back = parse_key(v);
-        else if (k == "KEY_SHUFFLE") c.key_shuffle = parse_key(v);
         else if (k == "SONG_BAR") c.song_bar = atoi(v.c_str()) != 0;
         else if (k == "BAR_X") c.bar_x = (float)atof(v.c_str());
         else if (k == "BAR_Y") c.bar_y = (float)atof(v.c_str());
@@ -632,8 +656,6 @@ Config parse_config(const std::string& text)
             const std::string u = upper(trim(v));
             c.button_names = u == "PLAYSTATION" || u == "PS" ? 1 : u == "XBOX" ? 2 : 0;
         }
-        else if (k == "PAD_WHEEL_VOL_UP") c.pad_wheel_vol_up = parse_pad(v);
-        else if (k == "PAD_WHEEL_VOL_DOWN") c.pad_wheel_vol_down = parse_pad(v);
         else if (k == "VOLUME_STEP") c.volume_step = std::clamp(atoi(v.c_str()), 1, fm::menu::max_wheel_volume_step);
         else if (k == "GAME_RADIO_VOLUME") c.game_radio_volume = std::clamp(atoi(v.c_str()), 0, 100);
         else if (k == "VOL_BAR_HEIGHT") c.vol_bar_height = (float)atof(v.c_str());
@@ -660,6 +682,9 @@ Config parse_config(const std::string& text)
             c.bar_color = col;
         }
     });
+    // A preset replaces every binding, including ones the file leaves out or spells twice.
+    if (preset)
+        for (const auto& [key, value] : preset->bindings) parse_binding(c, upper(key), value);
     // radio.ini files from before 1.3.2 hold the old, smaller bar as numbers: move those (only if
     // unchanged) to the new size, centred at the same place.
     auto same = [](float a, float b) { return std::fabs(a - b) < 0.00005f; };

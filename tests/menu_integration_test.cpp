@@ -262,6 +262,35 @@ int wmain(int argc, wchar_t **argv) {
     const auto floor=load_config(step_file.wstring());
     REQUIRE(floor.scrub_step==1 && floor.volume_step==1);
     REQUIRE(Config{}.scrub_step==5 && Config{}.volume_step==5);
+    {
+        // controls_preset replaces every binding; custom, empty and unknown values keep the lines.
+        const std::string lines="pad_wheel_next_track=UP\nkey_pause=F7\npad_pause=LB+B\n";
+        const auto xbox=parse_config("controls_preset=xbox\n"+lines);
+        REQUIRE(xbox.pad_wheel_next_track==XINPUT_GAMEPAD_RIGHT_SHOULDER &&
+                xbox.pad_wheel_prev_track==XINPUT_GAMEPAD_LEFT_SHOULDER &&
+                xbox.pad_wheel_vol_up==XINPUT_GAMEPAD_Y && xbox.pad_wheel_vol_down==XINPUT_GAMEPAD_B &&
+                xbox.pad_wheel_source==XINPUT_GAMEPAD_X);
+        REQUIRE(!xbox.key_pause && !xbox.pad_pause && !xbox.key_vol_up && !xbox.key_next && !xbox.key_scrub_fwd);
+        // The preset wins wherever its line is, and the last controls_preset line wins.
+        const auto late=parse_config(lines+"controls_preset=custom\nControls_Preset = DualSense ; pad\n");
+        REQUIRE(late.pad_wheel_next_track==xbox.pad_wheel_next_track && late.pad_wheel_prev_track==xbox.pad_wheel_prev_track &&
+                late.pad_wheel_vol_up==xbox.pad_wheel_vol_up && late.pad_wheel_vol_down==xbox.pad_wheel_vol_down &&
+                late.pad_wheel_source==xbox.pad_wheel_source && !late.key_pause && !late.pad_pause);
+        const auto keys=parse_config("controls_preset=keyboard\n"+lines);
+        REQUIRE(keys.key_pause==VK_PAUSE && keys.key_next_track==VK_END && keys.key_prev_track==VK_HOME &&
+                keys.key_vol_up==VK_OEM_PLUS && keys.key_vol_down==VK_OEM_MINUS && keys.key_next==VK_NEXT &&
+                keys.key_prev==VK_PRIOR && keys.key_scrub_fwd=='O' && keys.key_scrub_back=='U' && !keys.key_toggle);
+        REQUIRE(!keys.pad_wheel_next_track && !keys.pad_wheel_vol_up && !keys.pad_wheel_source && !keys.pad_pause);
+        for(const char* kept:{"controls_preset=custom\n","controls_preset=\n","controls_preset=steamdeck\n",""}){
+            const auto c=parse_config(kept+lines);
+            REQUIRE(c.pad_wheel_next_track==XINPUT_GAMEPAD_DPAD_UP && c.key_pause==VK_F7 &&
+                    c.pad_pause==(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_B));
+        }
+        const auto shipped=parse_config(kDefaultIni);
+        REQUIRE(fm::menu::values(kDefaultIni).at("controls_preset")=="custom" &&
+                shipped.pad_wheel_next_track==Config{}.pad_wheel_next_track && shipped.key_pause==Config{}.key_pause);
+        std::cout<<"PASS controls preset: xbox, dualsense and keyboard replace every binding; custom keeps the lines.\n";
+    }
     // First startup may append defaults, but existing settings (including spaces and a BOM) remain authoritative.
     const auto migration = root / L"upgrade.ini";
     const std::string profile = "\xef\xbb\xbfVolume = 73 ; tuned\r\nPaD_SkIp=L1+SQUARE ; old mapping\r\n    now_playing = 2\r\nkey_add_youtube=INSERT\r\nforeign=yes\r\n";
@@ -404,6 +433,23 @@ int wmain(int argc, wchar_t **argv) {
     REQUIRE(save_option(*fm::menu::field("pad_wheel_next_track"),"UP","").empty());
     REQUIRE(g_cfg.pad_wheel_next_track==0);
     REQUIRE(save_option(*fm::menu::field("pad_wheel_next_track"),"","UP").empty());
+    {
+        // controls_preset: the menu shows the preset's bindings and refuses to rebind them.
+        const auto ini=root/L"radio.ini";
+        const auto before=get(ini);
+        put(ini,fm::menu::edited(before,"controls_preset","xbox"));
+        std::map<std::string,std::string> shown;
+        REQUIRE(g_menu.act.load(shown));
+        REQUIRE(shown.at("pad_wheel_next_track")=="RB" && shown.at("pad_wheel_prev_track")=="LB" &&
+                shown.at("key_pause").empty() && shown.at("pad_pause").empty());
+        const auto locked=get(ini);
+        const auto refused=save_option(*fm::menu::field("pad_wheel_next_track"),"RB","UP");
+        REQUIRE(refused.find("controls_preset=xbox")!=std::string::npos && get(ini)==locked);
+        REQUIRE(!save_option(*fm::menu::field("key_pause"),"","F7").empty() && get(ini)==locked);
+        put(ini,before);
+        REQUIRE(g_menu.act.load(shown) && shown.at("pad_wheel_next_track")=="UP");
+        std::cout<<"PASS controls preset: menu shows the preset and refuses to rebind; custom restores the lines.\n";
+    }
     // Settings save updates the live value but not other pending or unrelated keys.
     REQUIRE(save_option(*fm::menu::field("volume"), "35", "64").empty());
     REQUIRE(g_engine.volume() == 64);

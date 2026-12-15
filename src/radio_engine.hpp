@@ -64,6 +64,7 @@ public:
     void set_spatial(const SpatialParams& p) { std::lock_guard<std::mutex> lk(spatial_mx_); spatial_ = p; }
     void seek_by(int ms);             // scrub the current song (local files); negative = back
     void set_shuffle(bool on);
+    void set_repeat(bool on) { repeat_ = on; }   // the song that ends plays again
     // Radio clock: while Custom isn't heard but the game runs on (another station, out of the car,
     // radio off), its music "keeps playing"; coming back skips ahead by that time, across songs.
     void set_radio_clock(bool on) { clock_on_ = on; }
@@ -120,6 +121,7 @@ private:
     using Playlist = std::shared_ptr<const std::vector<YtTrack>>;
     std::vector<Playlist> yt_;   // immutable per-station snapshots; null = loading, empty = failed
     std::atomic<bool> shuffle_{true};
+    std::atomic<bool> repeat_{false};
     std::atomic<bool> clock_on_{false};
     std::atomic<bool> clock_running_{false};
     std::atomic<bool> reshuffle_req_{false};

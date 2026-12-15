@@ -18,6 +18,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `volume` | Settings | `90` | Sets Custom Radio volume independently. With game audio, 90% Custom roughly matches built-in stations at 100%; track loudness can differ. |
 | `game_radio_volume` | Settings | `100` | Scales the built-in stations separately from Custom Radio. 100% leaves their level unchanged. The game's Media slider still applies, and the stock-volume adjustment needs its hook. |
 | `shuffle` | Settings | `1` | Shuffles local, YouTube and Plex tracks. When Spotify is selected, the mod also asks its player to change shuffle. |
+| `repeat` | radio.ini only | `0` | `1` plays the same song again when it ends (local, YouTube, Plex; not Spotify, Apple Music or TIDAL). |
 | `radio_clock` | Settings | `1` | Keeps track libraries moving while tuned away or out of range. It does not advance Spotify or live streams, or run while paused. |
 | `pause_when_unfocused` | Settings | `0` | Pauses Custom when you switch to another app. The radio settings window still counts as part of the game. |
 | `level_songs` | Settings | `1` | Evens out local, YouTube and Plex track loudness. Uses ReplayGain when present; otherwise the mod measures loudness in the background. Starts with the next track. |
@@ -36,6 +37,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | --- | --- | --- | --- |
 | `world_genre` | Settings | `any` | Choose which world radios are allowed to pick Custom. **Any taste** uses the chance slider; **Off** prevents world radios from choosing Custom; **Specific genre** uses the game's taste matching. Fixed stations are not replaced by the chance slider. Requires game audio. Affects the next time a car or location chooses a station, not radios already playing. |
 | `world_share` | Settings | `10` | Chance an eligible world radio picks Custom in Any taste mode. This is a percentage of eligible picks, not a percentage of all nearby vehicles. Affects the next time a car or location chooses a station, not radios already playing. |
+| `car_share` / `place_share` | radio.ini only | Unset | With Any taste: separate chances (0-100) for cars and for places (shops, bars, clubs). Unset = `world_share`. |
 | `play_outside_car` | INI only | `1` | Keeps Custom audible after you exit the car in own-player mode. The car radio must stay on and tuned to Custom. |
 | `outside_range` | INI only | `35` | Controls how far Custom carries from your car in own-player mode. Range: 5-100 m. |
 | `outside_volume` | INI only | `0.7` | Sets the level just outside your car in own-player mode. |
@@ -129,10 +131,12 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `pad_vol_up` | Advanced | Unassigned | Raises Custom volume by five points without opening the wheel. |
 | `pad_vol_down` | Advanced | Unassigned | Lowers Custom volume by five points without opening the wheel. |
 | `pad_shuffle` | Advanced | Unassigned | Temporarily toggles shuffle; asks Spotify to change shuffle if selected. |
+| `pad_repeat` | radio.ini only | Unassigned | Turns repeat song on or off, e.g. `LB+DOWN`. |
 | `scrub_step_seconds` | Controls → Radio wheel | `5` | On the Custom wheel or speaker screen, use R2/RT to fast-forward or L2/LT to rewind. Full presses move 1 to 20 seconds per step; a light press moves one second. Hold to repeat. |
 | `key_scrub_fwd` | Settings | `O` | Hold to seek forward in one-second steps with the Custom radio wheel or speaker screen open. |
 | `key_scrub_back` | Settings | `U` | Hold to seek backward in one-second steps with the Custom radio wheel or speaker screen open. |
 | `key_shuffle` | Settings | Unassigned | Temporarily toggles shuffle; asks Spotify to change shuffle if selected. |
+| `key_repeat` | radio.ini only | Unassigned | Turns repeat song on or off. |
 | `wheel_volume` | Settings | `1` | Use the volume buttons on the car wheel or a supported speaker screen. Custom and built-in stations have separate levels. Both levels save automatically and persist after restart. The optional anytime shortcuts are independent. |
 | `button_names` | Settings | `auto` | Controls labels in Settings, the radio wheel and supported speaker screens. Automatic follows the controller you pressed last and switches as soon as you use the other one; forcing a style does not change bindings. |
 | `pad_wheel_vol_up` | Settings | `Y` | Raises the current station's volume on the wheel or a supported speaker screen. |

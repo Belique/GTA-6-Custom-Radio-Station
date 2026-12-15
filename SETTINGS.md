@@ -89,13 +89,13 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 
 A preset is a complete, clean set: it assigns every binding, and anything not listed for it is unassigned. While a preset is selected, the `key_*` and `pad_*` lines are ignored, the menu shows the preset's bindings, and rebinding in the menu explains how to switch back to `custom`. Your own lines stay in the file for when you return to `custom`.
 
-The controller presets are built for the game's **press and hold D-pad Left** radio wheel. Your left thumb stays on D-pad Left, so the wheel controls avoid the D-pad, both sticks and A / Cross, and use the bumpers and the other face buttons:
+The controller presets are built for the game's **press and hold D-pad Left** radio wheel. Your left thumb stays on D-pad Left, so the other D-pad directions are out of reach, and the bumpers change stations on the open wheel. So the presets never use the D-pad, the bumpers or the sticks. Everything sits under your right thumb: the face buttons for songs and volume, View / Create for the source:
 
 | Action on the open wheel or speaker screen | `xbox` | `dualsense` | `keyboard` |
 | :--- | :--- | :--- | :--- |
-| Next / previous song | RB / LB | R1 / L1 | End / Home |
-| Volume up / down | Y / B | Triangle / Circle | `=` / `-` |
-| Next source | X | Square | Page Down |
+| Next / previous song | Y / A | Triangle / Cross | End / Home |
+| Volume up / down | B / X | Circle / Square | `=` / `-` |
+| Next source | View | Create | Page Down |
 | Previous source | — | — | Page Up |
 | Seek forward / back | RT / LT | R2 / L2 | O / U (hold) |
 | Play / pause | — | — | Pause |

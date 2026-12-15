@@ -13,7 +13,7 @@ For **GTA VI 1.0.2.1 on Windows** with a VISE-compatible runner. Using Frontier?
 1. **Close the game.** Run `Install-GTA6-Custom-Radio.cmd`. If you downloaded the ZIP, extract **the whole ZIP outside your game folder** and run the installer inside it.
 2. **Choose [1] Install / Update** and select your runner folder. At the [VISE prompt](#which-vise-option-should-i-pick), choose **1** for a fresh install or **2** to keep a working VISE.
 3. **Add music.** Start the game and open **Pause → Custom Radio Settings → Sources → Local Files → Open Music Folder**. Drop in your songs or [choose another source](#music-sources).
-4. **Tune in.** Get in a car and select **Custom** on the radio wheel. With the wheel open, switch sources with **Page Down** on keyboard, **X** on Xbox or **Square** on PlayStation.
+4. **Tune in.** Get in a car and select **Custom** on the radio wheel. With the wheel open, switch sources with **Page Down** on keyboard, **X** on Xbox or **Square** on PlayStation. For one ready-made layout per device, set a [controls preset](#controls-presets).
 
 ![Custom Radio playing Blinding Lights by The Weeknd, with Now Playing, playback progress and keyboard and controller shortcuts](docs/screenshot.png)
 
@@ -84,7 +84,7 @@ Custom downloads songs from your server as you play and fetches the next one ahe
 
 ## Controls
 
-These are the defaults for a fresh install. Updates keep your existing bindings. The wheel shows your assigned shortcuts. A dash means unassigned. The Custom on/off shortcut and controller shortcuts for when the wheel is closed start unassigned.
+These are the defaults for a fresh install (`controls_preset=custom`). Updates keep your existing bindings. The wheel shows your assigned shortcuts. A dash means unassigned. The Custom on/off shortcut and controller shortcuts for when the wheel is closed start unassigned.
 
 | Action | Keyboard | Xbox | PlayStation |
 | :--- | :--- | :--- | :--- |
@@ -105,9 +105,30 @@ DualSense, DualSense Edge and DualShock 4 work directly without DSX or DS4Window
 
 **Seeking:** With Custom playing, release the accelerator or brake before using the triggers. A light press or a keyboard step moves one second. A full press moves five seconds by default. Adjust **Seek step** under **Controls → Controller - Radio wheel**. Hold to repeat. Live streams can't seek. Spotify controls depend on the player.
 
-**Presets:** Set `controls_preset` at the top of `radio.ini` to `auto`, `xbox`, `dualsense` or `keyboard` to replace every shortcut with a clean preset, then restart. `auto` turns on the keyboard keys and the controller buttons together, and the controls box switches to whichever device you used last. The controller presets suit the game's hold D-pad Left radio wheel: everything is under the right thumb. Tap Menu / View (Options / Create) for songs or hold them for 4 seconds to change source, hold RS (R3) for 2 seconds to pause, and use Y / B (Triangle / Circle) for volume. The D-pad, bumpers and A / Cross are left to the game. `custom`, the default, keeps your own bindings. See [Controls presets](SETTINGS.md#controls-presets).
-
 **Rebinding:** Select the action under **Controls** or **Advanced → Controller - Anytime**. Choose **Change key** or **Change button**, release the controls, then press your new key or button combination. Review it and choose **Save**. Don't include the button that opens the wheel in a wheel binding.
+
+### Controls presets
+
+Set `controls_preset` in `radio.ini` to replace every shortcut with one clean layout, then restart. A new `radio.ini` has it as the first setting; an update adds it to the end of your existing file.
+
+| Value | What you get |
+| :--- | :--- |
+| `custom` | The default. Your own bindings from the menu or the `key_` and `pad_` lines. |
+| `auto` | The keyboard keys and the controller buttons below, all at once. The controls box shows the device you used last and switches as soon as you change device. |
+| `xbox` / `dualsense` | Controller buttons only, with Xbox or PlayStation names. |
+| `keyboard` | Keyboard keys only. The controls box and seek bar show no controller buttons. |
+
+The controller layout suits the game's **hold D-pad Left** radio wheel. Everything sits under your right thumb, leaving the D-pad, bumpers (stations) and A / Cross (radio on and off) to the game:
+
+| Action on the open wheel or speaker screen | Xbox | PlayStation | Keyboard |
+| :--- | :--- | :--- | :--- |
+| Next / previous song | Tap Menu / View | Tap Options / Create | End / Home |
+| Next / previous source | Hold Menu / View for 4 s | Hold Options / Create for 4 s | Page Down / Page Up |
+| Play / pause | Hold RS for 2 s | Hold R3 for 2 s | Pause |
+| Volume up / down | Y / B | Triangle / Circle | `=` / `-` |
+| Fast-forward / rewind | RT / LT | R2 / L2 | O / U |
+
+A tap changes the song when you let go, so holding never also skips. Change the hold times with `source_hold_seconds` and `pause_hold_seconds`; the controls box shows them, for example **Next source (hold 4s)**. Holds work in a car and on foot, with headphones or at a speaker. While a preset is set, the menu shows its bindings and explains how to switch back to `custom` before rebinding. See [Controls presets](SETTINGS.md#controls-presets) for details.
 
 ## In-game settings
 
@@ -245,7 +266,9 @@ To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 | Spotify isn't detected | Play a song and check Windows media controls. If `0x80070422` appears in the log, a required service may be disabled. Check Windows' Now Playing Session Manager (`NPSMSvc`). |
 | Spotify is silent after quitting | Play a song and check Spotify's volume and mute switch in Windows Volume Mixer. |
 | Missing progress bar or legend | In **Appearance**, check **Show progress bar** and **Show radio controls**. Check `enable_overlay` in `vise.ini`. With `enable_overlay=true`, the mod can draw through VISE. If it uses a separate window instead, try borderless or windowed mode. Game-only recordings may miss that window. Check `radio HUD:` in the log. |
-| Wrong buttons or missing icons | Check your bindings and **Appearance → Controller icons**. Use the full installer to restore missing theme files. |
+| Wrong buttons or missing icons | Check your bindings, `controls_preset` in `radio.ini` and **Appearance → Controller icons**. Use the full installer to restore missing theme files. |
+| Can't rebind in the menu | A `controls_preset` other than `custom` owns every binding. Set `controls_preset=custom` in `radio.ini` and restart. |
+| New settings are missing from `radio.ini` | The mod adds them when it starts. If they're still missing, the installer ran on its own and fetched the public release instead of the build you extracted. Run it from the extracted folder, beside `plugins` and `SOURCE.txt`. |
 | Inputs happen twice | If Larp or Vodka already handles keyboard input, close the game, rename `plugins\vise-mnk.asi` to `vise-mnk.asi.off` and restart. Rename it back to undo. |
 
 ### Reporting a problem
@@ -262,6 +285,7 @@ To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 - You may hear a moment of the original song before Custom takes over. Nearby Back Country radios can lose DJ lines or swap audio with Custom when both play the same recording.
 - Linked music folders support playback but not in-game removal.
 - Some runners need the alternate settings panel instead of the native pause menu.
+- Controller wheel controls need D-pad Left held down. The game's single-press radio wheel option isn't supported for them yet.
 - The Spotify web player doesn't get game audio effects.
 
 <details>

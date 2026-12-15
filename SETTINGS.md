@@ -6,7 +6,7 @@ Switches save when flipped, list sliders save when you release them or stop adju
 
 **Restore default** resets the selected option immediately. **Restore all** resets just the current tab in one save. If a changed setting conflicts with a file edit, nothing is reset.
 
-**Controls** groups controller wheel actions and keyboard shortcuts. Only seeking requires the Custom radio wheel or speaker screen. Hold **U** to rewind or **O** to seek forward. Other controller actions are in **Advanced**. Button prompt style is in **Appearance**.
+**Controls** groups controller wheel actions and keyboard shortcuts. Only seeking requires the Custom radio wheel or speaker screen. Hold **U** to rewind or **O** to seek forward. Other controller actions are in **Advanced**. **Controller icons** is in **Appearance**. To take every shortcut from one ready-made layout instead, see [Controls presets](#controls-presets).
 
 **Settings** and **Advanced** refer to the in-game menu. **INI only** means the setting is kept out of the menu; its file is `plugins/gta6-custom-radio/radio.ini` under the game's `bin` folder.
 Own-player settings apply only when the mod plays audio itself. When game audio is active, the game handles speaker range, direction and muffling.
@@ -68,7 +68,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `bar_height` | INI only | `0.0055` | Thickness of the wheel progress bar as a fraction of screen height. |
 | `bar_text` | INI only | `0.0250` | Size of the progress bar's time labels, relative to screen height. |
 | `bar_color` | INI only | `FD8AB4` | Progress fill color: RRGGBB, or RRGGBBAA to include opacity. |
-| `show_controls` | Settings | `1` | Shows animated keyboard, PlayStation or Xbox icons on the wheel and supported speaker screens. It does not hide Settings guidance. |
+| `show_controls` | Settings | `1` | Shows animated keyboard, PlayStation or Xbox icons on the wheel and supported speaker screens. It does not hide Settings guidance. Lists only the active preset's device; with `controls_preset=auto` it switches to the device you used last. Held actions show their time, such as **(hold 4s)**. |
 | `vol_bar_height` | INI only | `0.085` | Height of the wheel volume indicator relative to screen height. |
 | `vol_bar_seconds` | INI only | `2` | After a volume change the bar stays on the open wheel for 0-10 seconds, then fades over half a second. Zero starts the fade immediately. |
 | `speaker_bar_x` | INI only | `0.4350` | Horizontal position of the progress bar on speaker screens. |
@@ -86,7 +86,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `auto` | The `keyboard` keys and the controller wheel buttons together, so you can switch device mid-game. The controls box shows only the device you used last: keyboard keys after keyboard or mouse input, controller buttons after a controller press, stick or trigger. Xbox or PlayStation names follow the controller in use (see **Controller icons**). |
 | `xbox` | Xbox controller radio wheel controls only. |
 | `dualsense` | The same controls on a DualSense, DualSense Edge or DualShock 4, written with PlayStation names. |
-| `keyboard` | Keyboard shortcuts only. All controller shortcuts are unassigned, and the controls box and seek bar show no controller buttons. |
+| `keyboard` | Keyboard shortcuts only. All controller shortcuts are unassigned, and the controls box and seek bar show no controller buttons. The triggers still seek if you pick up a controller. |
 
 A preset is a complete, clean set: it assigns every binding, and anything not listed for it is unassigned. While a preset is selected, the `key_*` and `pad_*` lines are ignored, the menu shows the preset's bindings, and rebinding in the menu explains how to switch back to `custom`. Your own lines stay in the file for when you return to `custom`.
 
@@ -101,7 +101,9 @@ The controller presets are built for the game's **press and hold D-pad Left** ra
 | Play / pause | Hold RS (2 s) | Hold R3 (2 s) | Pause |
 | Custom on/off, shuffle | — | — | — |
 
-When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times with `source_hold_seconds` and `pause_hold_seconds`; they apply with any preset, and the controls box shows them, for example **Next source (hold 4s)**. They work the same in a car and on foot, with headphones or a speaker's radio screen.
+`auto` has the `keyboard` column and the controller column at the same time. Xbox and DualSense use the same physical buttons, so `auto` works with either; the names on screen follow the controller you pressed last.
+
+When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times with `source_hold_seconds` and `pause_hold_seconds` (0 to 10 seconds; 0 acts on press); they apply with any preset, and the controls box shows them, for example **Next source (hold 4s)**. They work the same in a car and on foot, with headphones or a speaker's radio screen.
 
 Seeking with the triggers is built in and works the same in every preset. The controller presets leave the shortcuts for when the wheel is closed unassigned, because those would fire while you drive. Keyboard song, volume, source and pause keys work without the wheel, as described below. The preset doesn't change **Controller icons**: choose PlayStation there if your DualSense appears as an Xbox controller.
 
@@ -130,7 +132,7 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `key_scrub_back` | Settings | `U` | Hold to seek backward in one-second steps with the Custom radio wheel or speaker screen open. |
 | `key_shuffle` | Settings | Unassigned | Temporarily toggles shuffle; asks Spotify to change shuffle if selected. |
 | `wheel_volume` | Settings | `1` | Use the volume buttons on the car wheel or a supported speaker screen. Custom and built-in stations have separate levels. Both levels save automatically and persist after restart. The optional anytime shortcuts are independent. |
-| `button_names` | Settings | `auto` | Controls labels in Settings, the radio wheel and supported speaker screens. Automatic follows the controller in use; forcing a style does not change bindings. |
+| `button_names` | Settings | `auto` | Controls labels in Settings, the radio wheel and supported speaker screens. Automatic follows the controller you pressed last and switches as soon as you use the other one; forcing a style does not change bindings. |
 | `pad_wheel_vol_up` | Settings | `Y` | Raises the current station's volume on the wheel or a supported speaker screen. |
 | `pad_wheel_vol_down` | Settings | `B` | Lowers the current station's volume on the wheel or a supported speaker screen. |
 | `volume_step` | Settings | `5` | 1 to 10 percentage points per wheel press. Other volume shortcuts stay at five. |

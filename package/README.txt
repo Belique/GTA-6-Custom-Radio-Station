@@ -22,7 +22,8 @@ the Frontier setup instructions first.
    Local Files > Open Music Folder. Drop in your songs or choose another source.
 4. Tune in. Get in a car and select Custom on the radio wheel. With the wheel
    open, switch sources with Page Down on keyboard, X on Xbox or Square on
-   PlayStation.
+   PlayStation. For one ready-made layout per device, set a controls preset
+   (see Controls presets below).
 
 LISTENING IN THE GAME
 ---------------------
@@ -134,7 +135,8 @@ cache_mb (default 2048 MiB).
 CONTROLS
 --------
 
-These are the defaults for a fresh install. Updates keep your existing bindings.
+These are the defaults for a fresh install (controls_preset=custom). Updates
+keep your existing bindings.
 The wheel shows your assigned shortcuts. A dash means unassigned. The Custom
 on/off shortcut and controller shortcuts for when the wheel is closed start
 unassigned.
@@ -171,21 +173,46 @@ five seconds by default. Adjust Seek step under Controls > Controller - Radio
 wheel. Hold to repeat. Live streams can't seek. Spotify controls depend on the
 player.
 
-Presets: Set controls_preset at the top of radio.ini to auto, xbox, dualsense
-or keyboard to replace every shortcut with a clean preset, then restart. auto
-turns on the keyboard keys and the controller buttons together; the controls
-box shows whichever device you used last. The
-controller presets suit the game's hold D-pad Left radio wheel and leave the
-D-pad, bumpers and A / Cross to the game. Tap Menu / View (Options / Create)
-to change songs or hold them for 4 seconds to change source, hold RS (R3) for 2
-seconds to pause, and Y / B (Triangle / Circle) change volume. Hold times:
-source_hold_seconds, pause_hold_seconds. custom, the default, keeps your own
-bindings.
-
 Rebinding: Select the action under Controls or Advanced > Controller - Anytime.
 Choose Change key or Change button, release the controls, then press your new key
 or button combination. Review it and choose Save. Don't include the button that
 opens the wheel in a wheel binding.
+
+Controls presets
+~~~~~~~~~~~~~~~~
+
+Set controls_preset in radio.ini to replace every shortcut with one clean
+layout, then restart. A new radio.ini has it as the first setting; an update
+adds it to the end of your existing file.
+
+custom
+  The default. Your own bindings from the menu or the key_ and pad_ lines.
+auto
+  The keyboard keys and the controller buttons below, all at once. The controls
+  box shows the device you used last and switches as soon as you change device.
+xbox / dualsense
+  Controller buttons only, with Xbox or PlayStation names.
+keyboard
+  Keyboard keys only. The controls box and seek bar show no controller buttons.
+
+The controller layout suits the game's hold D-pad Left radio wheel. Everything
+sits under your right thumb, leaving the D-pad, bumpers (stations) and A / Cross
+(radio on and off) to the game.
+
+Action (wheel open)    Xbox               PlayStation           Keyboard
+---------------------  -----------------  --------------------  -----------
+Next / previous song   Tap Menu / View    Tap Options / Create  End / Home
+Next / previous source Hold Menu / View   Hold Options / Create Page Down /
+                       for 4 s            for 4 s               Page Up
+Play / pause           Hold RS for 2 s    Hold R3 for 2 s       Pause
+Volume up / down       Y / B              Triangle / Circle     = / -
+Fast-forward / rewind  RT / LT            R2 / L2               O / U
+
+A tap changes the song when you let go, so holding never also skips. Change the
+hold times with source_hold_seconds and pause_hold_seconds; the controls box
+shows them, for example Next source (hold 4s). Holds work in a car and on foot,
+with headphones or at a speaker. While a preset is set, the menu shows its
+bindings and explains how to switch back to custom before rebinding.
 
 IN-GAME SETTINGS
 ----------------
@@ -437,8 +464,17 @@ Missing progress bar or legend
   Game-only recordings may miss that window. Check radio HUD: in the log.
 
 Wrong buttons or missing icons
-  Check your bindings and Appearance > Controller icons. Use the full installer to
-  restore missing theme files.
+  Check your bindings, controls_preset in radio.ini and Appearance > Controller
+  icons. Use the full installer to restore missing theme files.
+
+Can't rebind in the menu
+  A controls_preset other than custom owns every binding. Set
+  controls_preset=custom in radio.ini and restart.
+
+New settings are missing from radio.ini
+  The mod adds them when it starts. If they're still missing, the installer ran
+  on its own and fetched the public release instead of the build you extracted.
+  Run it from the extracted folder, beside plugins and SOURCE.txt.
 
 Inputs happen twice
   If Larp or Vodka already handles keyboard input, close the game, rename
@@ -469,6 +505,8 @@ KNOWN LIMITATIONS
   same recording.
 - Linked music folders support playback but not in-game removal.
 - Some runners need the alternate settings panel instead of the native pause menu.
+- Controller wheel controls need D-pad Left held down. The game's single-press
+  radio wheel option isn't supported for them yet.
 - The Spotify web player doesn't get game audio effects.
 
 CREDITS

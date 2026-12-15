@@ -1,6 +1,23 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTube Music playlists, your Plex server, or Spotify on it.
 
+### Unreleased — Controls presets
+
+- **One setting for every shortcut.** Choose **Controls preset** at the top of **Settings → Controls** (Automatic, Xbox, DualSense or Keyboard), then restart the game. Custom, the default, keeps your own bindings. It's also `controls_preset` in `radio.ini`.
+- **Built for the hold D-pad Left wheel.** The controller presets keep everything under your right thumb: tap Menu / View (Options / Create) for the next or previous song, hold them for 4 seconds for the next or previous source, hold RS (R3) for 2 seconds to play or pause, and use Y / B (Triangle / Circle) for volume. The D-pad, bumpers and A / Cross stay with the game.
+- **Adjustable hold times** under **Controls → Controller - Radio wheel**, next to the new hold buttons, and the controls box shows them, for example **Next source (hold 4s)**. Holds work in a car and on foot, with headphones or at a speaker.
+- **Keyboard preset for any keyboard.** `=` / `-` songs and `.` / `,` sources (GTA V's song and station keys), **P** play / pause, `0` / `9` volume, O / U seek. No Pause, Home, End or Page keys needed, so it works on 60% keyboards, and it stays clear of the Vodka runner's keys.
+- **`auto` follows your device.** Keyboard keys and controller buttons work together, and the controls box switches to the device you used last. The `keyboard` preset no longer shows R2 / L2 in the controls box or beside the seek bar.
+
+### Unreleased — YouTube preload
+
+- **Preload** under **Advanced → YouTube** saves a big playlist's upcoming songs as soon as its source starts, so skipping plays at once instead of waiting for each song to stream. Choose **Songs** (how many) or **Size** (how much, up to your cache size), and the mod then goes back to saving just the next few songs. Songs you already have count toward it.
+- **Shuffle and Custom on/off stay yours.** Presets no longer lock them: assign a key or button any time.
+- **No more flickering wheel in the car.** At a low frame rate the car wheel overlay closed and reopened several times a second, and wheel taps were sometimes lost. It now stays open while the game shows the wheel.
+- **Volume keys show the volume.** The bar appears on the open wheel, or a short note when it's closed.
+- **Keyboard keys with headphones.** On foot, song, source and pause keys no longer get ignored for a few seconds between songs.
+- `radio.log` now shows how long each YouTube download took, or why it failed: `youtube: saved … in 6.2 s (4.1 MiB)`.
+
 ### 1.7.3 — Native radio settings on VISE 0.5.0
 
 - Open **Pause → Custom Radio Settings** after your save loads. On VISE 0.5.0 the radio now uses the game's settings screen instead of the separate panel when the native screen is available.

@@ -217,6 +217,8 @@ struct Menu {
     void select_tab(const std::string &, int);
     AudioPath audio_path() const { return opened_audio; }
     bool show_field(const Field &, Tier) const;
+    bool preset_active() const;
+    void reload_after(const Field &);
     void start_edit(const Field &, int);
     void go(int, int selected = 0);
     void save();

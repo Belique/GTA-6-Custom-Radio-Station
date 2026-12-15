@@ -53,7 +53,8 @@ void spotify_prev();
 void spotify_seek_by(int ms);
 void spotify_set_shuffle(bool on);
 // Repeat the song playing in the app `times` more times (0 = until spotify_repeat(false) or a new
-// song), through the player's own repeat-one mode. spotify_state().repeat says while it lasts.
+// song). The controller takes the player back to the song's start just before it ends (Spotify
+// ignores Windows' repeat-one request). spotify_state().repeat says while it lasts.
 void spotify_repeat(bool on, int times = 0);
 void spotify_set_volume(float v);         // 0..1, the player's volume in the Windows mixer
 SpotifyState spotify_state();

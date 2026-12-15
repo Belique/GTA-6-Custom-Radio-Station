@@ -295,12 +295,13 @@ void run()
     }
     std::wstring last_key, last_aumid;
     unsigned song_id = 0;
-    // Repeat (issue #57): the player's repeat-one mode, counted here: a jump from the end back to the
-    // start of the same song is one more play. -1 = repeating until stopped.
+    // Repeat (issue #57). Spotify accepts Windows' repeat-one request and then ignores it, so the
+    // controller repeats the song itself: just before it ends, back to its start. Each jump is one
+    // more play; rep_left -1 = until stopped. A new song (a skip) ends it.
     bool rep_on = false;
     int rep_left = 0;
     unsigned rep_song = 0;
-    double rep_prev_at = -1;
+    ULONGLONG rep_jump_at = 0;
     bool launched = false, logged_none = false;
     float applied_vol = -1.f;
     ULONGLONG vol_check_at = 0;   // when to look at the player's sound streams again
@@ -448,6 +449,22 @@ void run()
         const auto names = mixer_names(aumid);
 
         try {
+            // Repeat: back to the start of the song (the Apple Music app moves by its own slider).
+            const auto restart_song = [&](double len_s) {
+                rep_jump_at = GetTickCount64();
+                if (rep_left > 0 && --rep_left == 0) rep_on = false;   // its last repeat plays out
+                L("media: repeat: the song plays again (%s)", rep_on ? (rep_left < 0 ? "until stopped" : (std::to_string(rep_left) + " more").c_str()) : "last time");
+                if (cur_target == 2 && apple_is_app(aumid)) {
+                    if (apple_seek_uia(0, len_s)) {
+                        seek_pos = 0;
+                        seek_tick = GetTickCount64();
+                        seek_hold_until = seek_tick + 3000;
+                        next_poll = 0;
+                    } else L("media: couldn't move Apple Music's progress slider");
+                } else if (const auto tl = s.GetTimelineProperties(); !tl || !s.TryChangePlaybackPositionAsync(tl.StartTime().count()).get())
+                    L("media: the player didn't go back to the start of the song");
+            };
+            const auto repeating = [&] { return rep_on && song_id == rep_song; };
             if (activation == g_selection.current() && !g_quit) {
                 // Volume first (Custom's volume and the distance fade when you're out of the car), so a player
                 // that is about to start never plays a moment at its old (full) mixer volume.
@@ -478,17 +495,14 @@ void run()
                     else if (c == kCmdPrev) s.TrySkipPreviousAsync().get();
                     else if (c == kCmdShuffleOn || c == kCmdShuffleOff) s.TryChangeShuffleActiveAsync(c == kCmdShuffleOn).get();
                     else if (c == kCmdRepeatOff) {
-                        if (rep_on) s.TryChangeAutoRepeatModeAsync(winrt::Windows::Media::MediaPlaybackAutoRepeatMode::None).get();
                         rep_on = false;
                         L("media: repeat off");
                     } else if (c >= kCmdRepeatOn) {
-                        if (s.TryChangeAutoRepeatModeAsync(winrt::Windows::Media::MediaPlaybackAutoRepeatMode::Track).get()) {
-                            rep_on = true;
-                            rep_left = c - kCmdRepeatOn > 0 ? c - kCmdRepeatOn : -1;
-                            rep_song = song_id;
-                            rep_prev_at = -1;
-                            L("media: %s repeats this song (%d more time(s), -1 = until stopped)", kName[target], rep_left);
-                        } else L("media: %s doesn't take a repeat request from Windows", kName[target]);
+                        rep_on = true;
+                        rep_left = c - kCmdRepeatOn > 0 ? c - kCmdRepeatOn : -1;
+                        rep_song = song_id;
+                        rep_jump_at = 0;
+                        L("media: %s: repeating this song (%d more time(s), -1 = until stopped)", kName[target], rep_left);
                     }
                 }
                 // Play / pause with the game, the car and the radio. Picking the source (or Custom becoming heard)
@@ -542,7 +556,8 @@ void run()
                         if (seek_hold_until > GetTickCount64())
                             from_s = seek_pos + (is_playing ? (GetTickCount64() - seek_tick) / 1000.0 : 0);
                         const double to_s = std::max(0.0, from_s + ms / 1000.0);
-                        if (len_s > 0 && to_s >= len_s) s.TrySkipNextAsync().get();
+                        if (len_s > 0 && to_s >= len_s && repeating()) restart_song(len_s);
+                        else if (len_s > 0 && to_s >= len_s) s.TrySkipNextAsync().get();
                         else if (apple_seek_uia(to_s, len_s)) {
                             seek_pos = to_s;
                             seek_tick = GetTickCount64();
@@ -552,7 +567,8 @@ void run()
                     } else {
                         auto target = pos + std::chrono::milliseconds(ms);
                         if (target.count() < 0) target = {};
-                        if (target >= tl.EndTime()) s.TrySkipNextAsync().get();
+                        if (target >= tl.EndTime() && repeating()) restart_song(len_s);
+                        else if (target >= tl.EndTime()) s.TrySkipNextAsync().get();
                         else if (!s.TryChangePlaybackPositionAsync(target.count()).get())
                             L("media: this player doesn't allow scrubbing");
                     }
@@ -560,6 +576,7 @@ void run()
             }
 
             // Song info and progress for the wheel (a few times a second).
+            double restart_len = 0;
             if (GetTickCount64() >= next_poll) {
                 next_poll = GetTickCount64() + 200;
                 const auto props = s.TryGetMediaPropertiesAsync().get();
@@ -596,22 +613,16 @@ void run()
                 if (seek_hold_until > GetTickCount64()) at_s = seek_pos + (playing ? (GetTickCount64() - seek_tick) / 1000.0 : 0);
                 g_state.pos_s = std::clamp(at_s, 0.0, g_state.len_s);
                 g_state.song_id = song_id;
-                if (rep_on) {
-                    const auto off = [&](const char* why) {
-                        s.TryChangeAutoRepeatModeAsync(winrt::Windows::Media::MediaPlaybackAutoRepeatMode::None).get();
-                        rep_on = false;
-                        L("media: repeat off (%s)", why);
-                    };
-                    if (song_id != rep_song) off("another song");
-                    else if (rep_prev_at >= 0 && at_s + 5 < rep_prev_at && rep_prev_at > g_state.len_s - 20) {
-                        // Back at the start of the same song: it plays again.
-                        if (rep_left > 0 && --rep_left == 0) off("this is its last repeat");
-                        else L("media: the song plays again");
-                    }
-                    rep_prev_at = at_s;
+                if (rep_on && song_id != rep_song) {
+                    rep_on = false;
+                    L("media: repeat off (another song)");
+                } else if (rep_on && playing && g_state.len_s > 3 && at_s >= g_state.len_s - 1.2 &&
+                           GetTickCount64() - rep_jump_at > 3000) {
+                    restart_len = g_state.len_s;   // about a second before the end: from the start again
                 }
                 g_state.repeat = rep_on;
             }
+            if (restart_len > 0) restart_song(restart_len);   // outside the state lock: it waits on the player
         } catch (...) {
             // The player closed or is busy; try again next round.
         }

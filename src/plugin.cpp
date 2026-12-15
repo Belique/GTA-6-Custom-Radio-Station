@@ -1524,7 +1524,7 @@ void toggle_repeat()
     const int n = g_cfg.repeat_count;
     bool on;
     if (g_engine.media_source(g_engine.station_index())) {
-        // Spotify, Apple Music, TIDAL: the app's own repeat-one mode, counted by the controller.
+        // Spotify, Apple Music, TIDAL: the controller takes the app back to the song's start before it ends.
         on = !fm::spotify_state().repeat;
         fm::spotify_repeat(on, n);
     } else {

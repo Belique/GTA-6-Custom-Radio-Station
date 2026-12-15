@@ -83,9 +83,10 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | Value | What you get |
 | --- | --- |
 | `custom` | The default. Uses the individual `key_*` and `pad_*` lines below, which the in-game menu edits. |
+| `auto` | The `keyboard` keys and the controller wheel buttons together, so you can switch device mid-game. The controls box shows only the device you used last: keyboard keys after keyboard or mouse input, controller buttons after a controller press, stick or trigger. Xbox or PlayStation names follow the controller in use (see **Controller icons**). |
 | `xbox` | Xbox controller radio wheel controls only. |
 | `dualsense` | The same controls on a DualSense, DualSense Edge or DualShock 4, written with PlayStation names. |
-| `keyboard` | Keyboard shortcuts only. All controller shortcuts are unassigned. |
+| `keyboard` | Keyboard shortcuts only. All controller shortcuts are unassigned, and the controls box and seek bar show no controller buttons. |
 
 A preset is a complete, clean set: it assigns every binding, and anything not listed for it is unassigned. While a preset is selected, the `key_*` and `pad_*` lines are ignored, the menu shows the preset's bindings, and rebinding in the menu explains how to switch back to `custom`. Your own lines stay in the file for when you return to `custom`.
 
@@ -110,7 +111,7 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 
 | Key | Where | Default | What it does |
 | --- | --- | --- | --- |
-| `controls_preset` | INI only | `custom` | Takes every shortcut from the `xbox`, `dualsense` or `keyboard` preset. `custom` uses the binding lines below. Read at startup. |
+| `controls_preset` | INI only | `custom` | Takes every shortcut from the `auto`, `xbox`, `dualsense` or `keyboard` preset. `custom` uses the binding lines below. Read at startup. |
 | `key_toggle` | Settings | Unassigned | Optional in wheel mode. LarpCity uses F8 for vehicle camera auto-centering. |
 | `key_pause` | Settings | `PAUSE` | Pauses or resumes the current Custom source. |
 | `key_next_track` | Settings | `END` | Skips to the next track in the current source. |

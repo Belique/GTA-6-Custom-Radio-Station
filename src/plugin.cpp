@@ -168,6 +168,9 @@ struct Config {
     // wheel song button; its tap then skips the song on release (wheel_hold.hpp).
     WORD pad_wheel_pause = 0, pad_wheel_hold_next_source = 0, pad_wheel_hold_prev_source = 0;
     float pause_hold_seconds = 2.0f, source_hold_seconds = 4.0f;   // 0 = on press
+    // controls_preset, for the controls box: 0 custom (keys and buttons), 1 keyboard (keys only),
+    // 2 xbox / dualsense (buttons only), 3 auto (whichever was used last).
+    int controls_device = 0;
     int  volume_step = 5;
     int  game_radio_volume = 100;                     // game stations, 0..100
     float vol_bar_height = 0.085f;
@@ -206,6 +209,8 @@ const char kDefaultIni[] =
     ";\n"
     "; Controls preset: where every shortcut comes from (all key_ and pad_ lines below).\n"
     ";   custom     use the key_ / pad_ lines below (the default; the in-game menu edits these)\n"
+    ";   auto       keyboard and controller together (the keyboard keys plus the xbox / dualsense\n"
+    ";              buttons); the controls box shows the device you used last, switching live\n"
     ";   xbox       Xbox controller wheel controls only, for the hold D-pad Left radio wheel:\n"
     ";              tap Menu / View = next / previous song, hold them = next / previous source,\n"
     ";              hold RS (R3) = play / pause, Y / B volume, RT / LT seek.\n"
@@ -705,8 +710,10 @@ Config parse_config(const std::string& text)
         }
     });
     // A preset replaces every binding, including ones the file leaves out or spells twice.
-    if (preset)
+    if (preset) {
         for (const auto& [key, value] : preset->bindings) parse_binding(c, upper(key), value);
+        c.controls_device = preset->name == "auto" ? 3 : preset->name == "keyboard" ? 1 : 2;
+    }
     // radio.ini files from before 1.3.2 hold the old, smaller bar as numbers: move those (only if
     // unchanged) to the new size, centred at the same place.
     auto same = [](float a, float b) { return std::fabs(a - b) < 0.00005f; };
@@ -1027,6 +1034,7 @@ double g_vol_repeat = 0.0;
 int g_radio_on_last = -1;
 
 bool g_pad_sony = false, g_pad_xinput = false;   // controllers seen in the last poll
+bool g_pad_stick = false;                        // an XInput stick is pushed well past its dead zone
 struct PadPromptFamily {
     WORD prev_sony=0, prev_xbox=0, pending_mirror=0;
     bool xbox=false;
@@ -1144,6 +1152,7 @@ void poll_pad()
     uint8_t lt = 0, rt = 0;
     g_pad_sony = fm::ds_pad_state(&b, &lt, &rt);
     g_pad_xinput = false;
+    g_pad_stick = false;
     // Every connected XInput controller counts: a virtual one (vise-mnk, bundled with VISE) in the first
     // slot would otherwise hide the real one.
     for (DWORD i = 0; g_xinput && i < 4; ++i) {
@@ -1151,6 +1160,8 @@ void poll_pad()
         if (g_xinput(i, &st) == ERROR_SUCCESS) {
             g_pad_xinput = true;
             xb |= st.Gamepad.wButtons;
+            for (SHORT v : {st.Gamepad.sThumbLX, st.Gamepad.sThumbLY, st.Gamepad.sThumbRX, st.Gamepad.sThumbRY})
+                if (std::abs(int(v)) > 16000) g_pad_stick = true;
             g_lt = std::max(g_lt, st.Gamepad.bLeftTrigger);
             g_rt = std::max(g_rt, st.Gamepad.bRightTrigger);
         }
@@ -1170,6 +1181,31 @@ void poll_pad()
     g_pad_now=b|xb;
     g_pad_prompts.update(b,xb,g_pad_sony,g_pad_xinput);
 }
+
+// The device the player used last, for controls_preset=auto: keyboard / mouse or a controller.
+// Windows' last-input time moves only for keyboard and mouse input; controllers (XInput, the
+// DualSense read directly, SDL) never touch it, so it tells the two apart without hooks.
+struct LastInput {
+    bool keyboard = true, stick = false, trigger = false;
+    DWORD kbm_time = 0;
+    uint64_t kbm_ms = 0;
+    void update(bool focused, WORD pressed, bool stick_out, bool trigger_down, uint64_t now) {
+        LASTINPUTINFO li{sizeof li};
+        if (GetLastInputInfo(&li) && li.dwTime != kbm_time) {
+            const bool first = kbm_time == 0;
+            kbm_time = li.dwTime;
+            if (!first && focused) { keyboard = true; kbm_ms = now; }
+        }
+        // A new press, a stick leaving the centre or a trigger going down: not a stick resting
+        // off-centre or a trigger held from before.
+        const bool pad = pressed || (stick_out && !stick) || (trigger_down && !trigger);
+        stick = stick_out;
+        trigger = trigger_down;
+        // A keyboard / mouse mapper (such as vise-mnk) echoes the same input as a virtual controller;
+        // a controller move right after keyboard or mouse input is that echo, not a switch.
+        if (pad && now - kbm_ms > 250) keyboard = false;
+    }
+} g_last_input;
 
 bool pad_combo(WORD combo)
 {
@@ -1464,6 +1500,13 @@ void watch_music(std::wstring dir, std::vector<std::wstring> known)
 // "RB + A", "D-pad Left", ... for the controls box.
 // Which names the screen uses: the setting, or the controller in use (a PlayStation controller read
 // directly wins, also under DSX; otherwise an Xbox-style controller means Xbox names).
+// Which shortcuts the controls box lists: 0 = keys and buttons, 1 = keys only, 2 = buttons only.
+int legend_device()
+{
+    if (g_cfg.controls_device == 3) return g_last_input.keyboard ? 1 : 2;
+    return g_cfg.controls_device;
+}
+
 bool xbox_names()
 {
     if (g_cfg.button_names == 1) return false;
@@ -1495,7 +1538,10 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
 {
     const bool custom=in_car_custom || speaker;
     std::vector<fm::ControlHint> c;
+    const int device=legend_device();
     auto bind=[&](std::string action,int key,std::string buttons){
+        if(device==1)buttons.clear();
+        if(device==2)key=0;
         if(key>0 || !buttons.empty())c.push_back({std::move(action),key>0?key_label(key):"",std::move(buttons)});
     };
     auto either=[](WORD a,WORD b){
@@ -1893,6 +1939,7 @@ void VISE_CALL on_tick(void*, double dt)
     }
     const bool focused = game_focused();
     poll_pad();
+    g_last_input.update(focused, WORD(g_pad_now & ~g_pad_prev), g_pad_stick, g_lt > 60 || g_rt > 60, GetTickCount64());
 
     // Vehicle state through natives.
     vise::NativeHandle veh{};
@@ -2438,7 +2485,8 @@ void VISE_CALL on_tick(void*, double dt)
         fm::OverlayState o;
         if(session.visible)o.wheel_fade=session.fade;
         o.show = show;
-        o.seek_prompts = show && (speaker || g_custom_live);
+        // The trigger prompts beside the seek bar are controller prompts: not for keyboard players.
+        o.seek_prompts = show && (speaker || g_custom_live) && legend_device() != 1;
         o.pos_s = np.pos_s;
         o.len_s = np.len_s;
         o.x = speaker ? g_cfg.speaker_bar_x : g_cfg.bar_x;

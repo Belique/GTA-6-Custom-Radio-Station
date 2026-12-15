@@ -171,8 +171,10 @@ five seconds by default. Adjust Seek step under Controls > Controller - Radio
 wheel. Hold to repeat. Live streams can't seek. Spotify controls depend on the
 player.
 
-Presets: Set controls_preset at the top of radio.ini to xbox, dualsense or
-keyboard to replace every shortcut with a clean preset, then restart. The
+Presets: Set controls_preset at the top of radio.ini to auto, xbox, dualsense
+or keyboard to replace every shortcut with a clean preset, then restart. auto
+turns on the keyboard keys and the controller buttons together; the controls
+box shows whichever device you used last. The
 controller presets suit the game's hold D-pad Left radio wheel and leave the
 D-pad, bumpers and A / Cross to the game. Tap Menu / View (Options / Create)
 to change songs or hold them for 4 seconds to change source, hold RS (R3) for 2

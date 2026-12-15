@@ -251,7 +251,8 @@ int main(int argc, char **argv) {
                 T(key == binding_keys()[i] && valid(*field(key), value));
                 const bool pad = field(key)->kind == "pad";
                 // A preset only binds its own device: no stray keyboard keys on a controller preset.
-                T(value.empty() || pad == (p.name != "keyboard"));
+                // auto is the one preset with both: the keyboard keys and the controller wheel buttons.
+                T(value.empty() || p.name == "auto" || pad == (p.name != "keyboard"));
                 if (!pad || value.empty()) continue;
                 T(key.starts_with("pad_wheel_"));   // wheel closed = driving: no anytime pad shortcuts
                 // D-pad Left is held, the bumpers change stations and A / Cross turns the radio off.
@@ -277,8 +278,15 @@ int main(int argc, char **argv) {
             std::map<std::string, std::string> b(p.bindings.begin(), p.bindings.end());
             T(b.at("pad_wheel_hold_next_source") == b.at("pad_wheel_next_track"));
             T(b.at("pad_wheel_hold_prev_source") == b.at("pad_wheel_prev_track"));
-            T(b.at("pad_wheel_pause") == (p.name == "xbox" ? "RS" : "R3"));
+            T(b.at("pad_wheel_pause") == (p.name == "dualsense" ? "R3" : "RS"));
             T(b.at("pad_wheel_source").empty());   // sources are on the held song buttons
+        }
+        // auto = the keyboard preset's keys plus the Xbox preset's buttons (DualSense: the same buttons).
+        for (size_t i = 0; i < bindings; ++i) {
+            const auto &a = controls_preset("auto")->bindings[i].second;
+            const auto &x = controls_preset("xbox")->bindings[i].second;
+            const auto &k = controls_preset("keyboard")->bindings[i].second;
+            T((x.empty() || k.empty()) && a == x + k);
         }
         T(field("pause_hold_seconds")->def == "2" && field("source_hold_seconds")->def == "4");
         T(valid(*field("source_hold_seconds"), "0") && !valid(*field("source_hold_seconds"), "11"));

@@ -21,7 +21,7 @@
 {"show_song","Show song","Wheel & appearance","1","bool","",0,0,true,Tier::ini,"Allows song information in the main label via the wheel text template."},
 {"wheel_text","Wheel text template","Wheel & appearance","\"{station}\"","text","",0,0,false,Tier::ini,"Formats the main wheel label with station name, song or artist."},
 {"song_max_chars","Maximum title length","Wheel & appearance","40","int","",0,128,false,Tier::ini,"Limits wheel track text length. Zero removes the limit."},
-{"controls_preset","Controls preset","Controls","custom","choice","custom|xbox|dualsense|keyboard",0,0,true,Tier::ini,"Take every shortcut from a preset instead of the separate binding lines.","xbox / dualsense: wheel controls for the hold D-pad Left radio wheel.\nkeyboard: keyboard shortcuts only.\ncustom: use the key_ and pad_ lines."},
+{"controls_preset","Controls preset","Controls","custom","choice","custom|auto|xbox|dualsense|keyboard",0,0,true,Tier::ini,"Take every shortcut from a preset instead of the separate binding lines.","auto: keyboard and controller together; the controls box follows the device you used last.\nxbox / dualsense: wheel controls for the hold D-pad Left radio wheel.\nkeyboard: keyboard shortcuts only.\ncustom: use the key_ and pad_ lines."},
 {"key_toggle","Keyboard: toggle","Controls","","key","",0,0,false,Tier::advanced,"Turn Custom Radio on or off in a vehicle."},
 {"key_pause","Keyboard: pause","Controls","PAUSE","key","",0,0,false,Tier::regular,"Pause or resume playback while tuned to Custom Radio."},
 {"key_next_track","Keyboard: next track","Controls","END","key","",0,0,false,Tier::regular,"Skip to the next song while tuned to Custom Radio."},

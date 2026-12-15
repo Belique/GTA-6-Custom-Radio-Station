@@ -290,15 +290,24 @@ int wmain(int argc, wchar_t **argv) {
                 keys.key_vol_up==VK_OEM_PLUS && keys.key_vol_down==VK_OEM_MINUS && keys.key_next==VK_NEXT &&
                 keys.key_prev==VK_PRIOR && keys.key_scrub_fwd=='O' && keys.key_scrub_back=='U' && !keys.key_toggle);
         REQUIRE(!keys.pad_wheel_next_track && !keys.pad_wheel_vol_up && !keys.pad_wheel_source && !keys.pad_pause);
+        // auto: the keyboard keys and the controller wheel buttons at once; the controls box picks by device.
+        const auto both=parse_config("controls_preset=auto\n"+lines);
+        REQUIRE(both.pad_wheel_next_track==xbox.pad_wheel_next_track && both.pad_wheel_pause==xbox.pad_wheel_pause &&
+                both.pad_wheel_hold_prev_source==xbox.pad_wheel_hold_prev_source && both.pad_wheel_vol_up==xbox.pad_wheel_vol_up &&
+                both.key_next_track==keys.key_next_track && both.key_pause==keys.key_pause &&
+                both.key_scrub_fwd==keys.key_scrub_fwd && !both.pad_pause && !both.key_toggle);
+        REQUIRE(both.controls_device==3 && keys.controls_device==1 && xbox.controls_device==2 &&
+                timed.controls_device==2 && Config{}.controls_device==0);
         for(const char* kept:{"controls_preset=custom\n","controls_preset=\n","controls_preset=steamdeck\n",""}){
             const auto c=parse_config(kept+lines);
+            REQUIRE(c.controls_device==0);
             REQUIRE(c.pad_wheel_next_track==XINPUT_GAMEPAD_LEFT_SHOULDER && c.key_pause==VK_F7 &&
                     c.pad_pause==(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_B));
         }
         const auto shipped=parse_config(kDefaultIni);
         REQUIRE(fm::menu::values(kDefaultIni).at("controls_preset")=="custom" &&
                 shipped.pad_wheel_next_track==Config{}.pad_wheel_next_track && shipped.key_pause==Config{}.key_pause);
-        std::cout<<"PASS controls preset: xbox, dualsense and keyboard replace every binding; custom keeps the lines.\n";
+        std::cout<<"PASS controls preset: auto, xbox, dualsense and keyboard replace every binding; custom keeps the lines.\n";
     }
     // First startup may append defaults, but existing settings (including spaces and a BOM) remain authoritative.
     const auto migration = root / L"upgrade.ini";

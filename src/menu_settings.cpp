@@ -307,19 +307,26 @@ const std::vector<ControlsPreset> &controls_presets() {
             const char *name;
             std::vector<std::pair<std::string, std::string>> set;
         };
+        const std::vector<std::pair<std::string, std::string>> pad = {
+            {"pad_wheel_next_track", "START"}, {"pad_wheel_prev_track", "BACK"}, {"pad_wheel_vol_up", "Y"},
+            {"pad_wheel_vol_down", "B"}, {"pad_wheel_hold_next_source", "START"},
+            {"pad_wheel_hold_prev_source", "BACK"}, {"pad_wheel_pause", "RS"}};
+        const std::vector<std::pair<std::string, std::string>> keys = {
+            {"key_pause", "PAUSE"}, {"key_next_track", "END"}, {"key_prev_track", "HOME"},
+            {"key_vol_up", "="}, {"key_vol_down", "-"}, {"key_scrub_fwd", "O"}, {"key_scrub_back", "U"},
+            {"key_next_source", "PGDN"}, {"key_prev_source", "PGUP"}};
+        auto both = pad;
+        both.insert(both.end(), keys.begin(), keys.end());
         const Assigned assigned[] = {
-            {"xbox",
-             {{"pad_wheel_next_track", "START"}, {"pad_wheel_prev_track", "BACK"}, {"pad_wheel_vol_up", "Y"},
-              {"pad_wheel_vol_down", "B"}, {"pad_wheel_hold_next_source", "START"},
-              {"pad_wheel_hold_prev_source", "BACK"}, {"pad_wheel_pause", "RS"}}},
+            // auto: the keyboard keys and the controller wheel buttons together. The controls box
+            // shows the device used last (and Xbox or PlayStation names for the controller in use).
+            {"auto", both},
+            {"xbox", pad},
             {"dualsense",
              {{"pad_wheel_next_track", "OPTIONS"}, {"pad_wheel_prev_track", "CREATE"}, {"pad_wheel_vol_up", "TRIANGLE"},
               {"pad_wheel_vol_down", "CIRCLE"}, {"pad_wheel_hold_next_source", "OPTIONS"},
               {"pad_wheel_hold_prev_source", "CREATE"}, {"pad_wheel_pause", "R3"}}},
-            {"keyboard",
-             {{"key_pause", "PAUSE"}, {"key_next_track", "END"}, {"key_prev_track", "HOME"},
-              {"key_vol_up", "="}, {"key_vol_down", "-"}, {"key_scrub_fwd", "O"}, {"key_scrub_back", "U"},
-              {"key_next_source", "PGDN"}, {"key_prev_source", "PGUP"}}},
+            {"keyboard", keys},
         };
         std::vector<ControlsPreset> out;
         for (auto &a : assigned) {

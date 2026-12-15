@@ -243,6 +243,15 @@ Play songs in order
   Turn off Playback > Shuffle for local, YouTube and Plex tracks. Spotify follows
   if supported. The shuffle shortcut only changes the current session.
 
+Repeat a song
+  Hold R3 on the radio wheel for 2 seconds while the song plays; hold again to
+  stop. Playback > Repeat times sets how many more times it plays (0 = until you
+  stop it). Works on every source but live streams.
+
+Play music kept in another folder
+  Put a Windows shortcut to that folder in the music folder. Its songs play on
+  Custom without being copied.
+
 Resume where I left off when tuning back in
   Turn off Playback > Radio Clock. By default, track lists keep moving while
   you're tuned away or out of range. Pausing stops the clock. Spotify and live

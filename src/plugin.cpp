@@ -1415,6 +1415,17 @@ struct WheelSession {
 static bool pause_shares_repeat() {
     return g_cfg.pad_wheel_pause && g_cfg.pad_wheel_pause==g_cfg.pad_wheel_hold_repeat;
 }
+// The anytime play / pause button (pad_pause). On the hold-to-repeat button it plays / pauses on a
+// tap, when you let go, so a hold for repeat doesn't pause. It also does the wheel's play / pause
+// when both are the same button: one press, one change (two made it pause and play again at once).
+static bool pad_pause_pressed(uint64_t now) {
+    const WORD c=g_cfg.pad_pause;
+    if(!c)return false;
+    if(c!=g_cfg.pad_wheel_hold_repeat)return pad_combo(c);
+    static fm::WheelHold tap;
+    const uint64_t ms=uint64_t(std::lround(std::clamp(g_cfg.pause_hold_seconds,0.f,10.f)*1000));
+    return tap.poll(c,true,true,ms,true,g_pad_now,now)==fm::WheelHold::tap;
+}
 // A wheel song button that is also a hold button skips on release instead (WheelHolds).
 static bool hold_shared(WORD chord) {
     return chord && (chord==g_cfg.pad_wheel_pause || chord==g_cfg.pad_wheel_hold_next_source ||
@@ -1452,10 +1463,10 @@ struct WheelHolds {
         f.prev_source=held(prev_source,g_cfg.pad_wheel_hold_prev_source,source_ms);
         if(pause_shares_repeat()) {
             const auto g=repeat.poll(g_cfg.pad_wheel_hold_repeat,true,true,pause_ms,open,pad,now);
-            f.pause=g==G::tap;
+            f.pause=g==G::tap && g_cfg.pad_pause!=g_cfg.pad_wheel_pause;   // else pad_pause does it
             f.repeat=g==G::hold;
         } else {
-            f.pause=held(pause,g_cfg.pad_wheel_pause,pause_ms);
+            f.pause=held(pause,g_cfg.pad_wheel_pause,pause_ms) && g_cfg.pad_pause!=g_cfg.pad_wheel_pause;
             f.repeat=held(repeat,g_cfg.pad_wheel_hold_repeat,pause_ms);
         }
         return f;
@@ -2106,7 +2117,7 @@ void VISE_CALL on_tick(void*, double dt)
     const bool k_toggle = (g_keys.pressed(g_cfg.key_toggle, focused) || pad_combo(g_cfg.pad_toggle)) && input;
     const bool k_next = (g_keys.pressed(g_cfg.key_next, focused) || pad_combo(g_cfg.pad_next)) && input;
     const bool k_prev = (g_keys.pressed(g_cfg.key_prev, focused) || pad_combo(g_cfg.pad_prev)) && input;
-    const bool k_pause = (g_keys.pressed(g_cfg.key_pause, focused) || pad_combo(g_cfg.pad_pause)) && input;
+    const bool k_pause = (g_keys.pressed(g_cfg.key_pause, focused) || pad_pause_pressed(GetTickCount64())) && input;
     const bool k_ntrack = (g_keys.pressed(g_cfg.key_next_track, focused) || pad_combo(g_cfg.pad_next_track)) && input;
     const bool k_ptrack = (g_keys.pressed(g_cfg.key_prev_track, focused) || pad_combo(g_cfg.pad_prev_track)) && input;
     const bool k_up = (g_keys.pressed(g_cfg.key_vol_up, focused) || pad_combo(g_cfg.pad_vol_up)) && input;

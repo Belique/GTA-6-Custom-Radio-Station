@@ -100,7 +100,7 @@ The controller presets are built for the game's **press and hold D-pad Left** ra
 | Play / pause | Hold RS (2 s) | Hold R3 (2 s) | Pause |
 | Custom on/off, shuffle | — | — | — |
 
-When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times with `source_hold_seconds` and `pause_hold_seconds`; they apply with any preset.
+When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times with `source_hold_seconds` and `pause_hold_seconds`; they apply with any preset, and the controls box shows them, for example **Next source (hold 4s)**. They work the same in a car and on foot, with headphones or a speaker's radio screen.
 
 Seeking with the triggers is built in and works the same in every preset. The controller presets leave the shortcuts for when the wheel is closed unassigned, because those would fire while you drive. Keyboard song, volume, source and pause keys work without the wheel, as described below. The preset doesn't change **Controller icons**: choose PlayStation there if your DualSense appears as an Xbox controller.
 

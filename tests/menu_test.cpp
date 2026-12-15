@@ -230,6 +230,12 @@ int main(int argc, char **argv) {
         s = {};
         T(s.poll(start, true, false, 0, true, start | rb, 1000) == G::none);
         T(G{}.poll(0, true, true, 0, true, 0xffff, 1000) == G::none);
+        // The legend shows the hold time from radio.ini; 0 s acts on press, so no "hold".
+        T(fm::hold_label("Next source", 4) == "Next source (hold 4s)");
+        T(fm::hold_label("Play / pause", 2) == "Play / pause (hold 2s)");
+        T(fm::hold_label("Play / pause", 1.5f) == "Play / pause (hold 1.5s)");
+        T(fm::hold_label("Play / pause", 0.25f) == "Play / pause (hold 0.3s)");
+        T(fm::hold_label("Next source", 0) == "Next source");
     }
     {
         // Every preset is a complete, valid binding set, built for the hold D-pad Left radio wheel.

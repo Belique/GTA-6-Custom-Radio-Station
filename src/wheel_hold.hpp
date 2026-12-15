@@ -1,5 +1,8 @@
 #pragma once
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <string>
 
 namespace fm {
 // One controller button (or chord) on the open radio wheel that can do one thing on a tap and
@@ -37,4 +40,13 @@ struct WheelHold {
         return g;
     }
 };
+
+// Legend text for a held wheel action: "Next source (hold 4s)", "Play / pause (hold 1.5s)".
+// The time comes from radio.ini; 0 means the action fires on press, so no "hold".
+inline std::string hold_label(const char* action, float seconds) {
+    if (!(seconds > 0)) return action;
+    char n[16];
+    std::snprintf(n, sizeof n, "%g", std::round(double(seconds) * 10) / 10);
+    return std::string(action) + " (hold " + n + "s)";
+}
 } // namespace fm

@@ -1495,8 +1495,8 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
 {
     const bool custom=in_car_custom || speaker;
     std::vector<fm::ControlHint> c;
-    auto bind=[&](const char* action,int key,std::string buttons){
-        if(key>0 || !buttons.empty())c.push_back({action,key>0?key_label(key):"",std::move(buttons)});
+    auto bind=[&](std::string action,int key,std::string buttons){
+        if(key>0 || !buttons.empty())c.push_back({std::move(action),key>0?key_label(key):"",std::move(buttons)});
     };
     auto either=[](WORD a,WORD b){
         auto names=pad_name(a);
@@ -1506,7 +1506,7 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
     if(custom){
         bind("Play / pause",g_cfg.key_pause,pad_name(g_cfg.pad_pause));
         if(g_cfg.pad_wheel_pause && g_cfg.pad_wheel_pause!=g_cfg.pad_pause)
-            bind(g_cfg.pause_hold_seconds>0?"Play / pause (hold)":"Play / pause",0,pad_name(g_cfg.pad_wheel_pause));
+            bind(fm::hold_label("Play / pause",g_cfg.pause_hold_seconds),0,pad_name(g_cfg.pad_wheel_pause));
         bind("Next song",g_cfg.key_next_track,either(g_cfg.pad_wheel_next_track,g_cfg.pad_next_track));
         bind("Previous song",g_cfg.key_prev_track,either(g_cfg.pad_wheel_prev_track,g_cfg.pad_prev_track));
         bind("Seek forward",g_cfg.key_scrub_fwd,xbox_names()?"RT":"R2");
@@ -1518,11 +1518,10 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
     if(custom && sources>1){
         bind("Next source",g_cfg.key_next,either(g_cfg.pad_wheel_source,g_cfg.pad_next));
         bind("Previous source",g_cfg.key_prev,pad_name(g_cfg.pad_prev));
-        const char* hold=g_cfg.source_hold_seconds>0?" (hold)":"";
         if(g_cfg.pad_wheel_hold_next_source)
-            bind((std::string("Next source")+hold).c_str(),0,pad_name(g_cfg.pad_wheel_hold_next_source));
+            bind(fm::hold_label("Next source",g_cfg.source_hold_seconds),0,pad_name(g_cfg.pad_wheel_hold_next_source));
         if(g_cfg.pad_wheel_hold_prev_source)
-            bind((std::string("Previous source")+hold).c_str(),0,pad_name(g_cfg.pad_wheel_hold_prev_source));
+            bind(fm::hold_label("Previous source",g_cfg.source_hold_seconds),0,pad_name(g_cfg.pad_wheel_hold_prev_source));
     }
     if(custom)bind("Toggle shuffle",g_cfg.key_shuffle,pad_name(g_cfg.pad_shuffle));
     if(!g_cfg.radio_off_mode)bind("Toggle Custom Radio",g_cfg.key_toggle,pad_name(g_cfg.pad_toggle));
@@ -2190,16 +2189,21 @@ void VISE_CALL on_tick(void*, double dt)
     {
         const bool wheel=wheel_open && g_custom_live;
         const bool selected_for_skip=custom_selected_prev || speaker_input;
-        held_on_wheel=wheel_holds.poll(input && wheel_input_open(wheel || speaker_input,menu_seen,now),g_pad_now,now);
+        const auto sample=seek_sample(session,in_vehicle,menu_open,g_custom_live,hud,menu_seen,now);
+        // On foot (headphones, speakers) the song queries come in bursts with gaps of up to
+        // 400 ms while the wheel stays on screen, so a 2-4 s hold would be cancelled by the first
+        // gap. Use the shown speaker HUD there, as seeking does; in a car the queries are steady.
+        const bool wheel_buttons=in_vehicle ? wheel_input_open(wheel,menu_seen,now)
+                                            : wheel_input_open(sample!=0,sample,now);
+        held_on_wheel=wheel_holds.poll(input && wheel_buttons,g_pad_now,now);
         const int step=track_step((k_ntrack && selected_for_skip) || held_on_wheel.next_song,
                                   (k_ptrack && selected_for_skip) || held_on_wheel.prev_song,
-                                  wheel || speaker_input,menu_seen,now);
+                                  wheel_buttons,now,now);
         if(held_on_wheel.pause) {
             g_user_paused=!g_user_paused;
             logf("custom-radio: %s (held on the wheel)",g_user_paused?"paused":"playing");
         }
         const auto held_key=[&](int key){return focused && key && (GetAsyncKeyState(key)&0x8000);};
-        const auto sample=seek_sample(session,in_vehicle,menu_open,g_custom_live,hud,menu_seen,now);
         const int seek=wheel_seek.poll(allowed && sample && g_active && !g_user_paused && !step,sample,now,g_lt,g_rt,
                                        held_key(g_cfg.key_scrub_fwd),held_key(g_cfg.key_scrub_back),g_cfg.scrub_step);
         if(step) {
@@ -2391,8 +2395,11 @@ void VISE_CALL on_tick(void*, double dt)
         const bool wheel_next_source = pad_combo(g_cfg.pad_wheel_source) &&
             (g_pad_now & shoulders & ~g_cfg.pad_wheel_source) == 0 && !hold_shared(g_cfg.pad_wheel_source);
         // Held next / previous source arrive from WheelHolds, already limited to the open Custom wheel.
-        const bool any_source = wheel_next_source || held_on_wheel.next_source || held_on_wheel.prev_source;
-        if (((wheel_open && g_custom_live) || speaker_input) && g_engine.visible_count() > 1 && any_source) {
+        // Held next / previous source already passed the open-wheel check (WheelHolds); a gap in the
+        // on-foot wheel signal on the frame the hold completes must not drop it.
+        const bool held_source = held_on_wheel.next_source || held_on_wheel.prev_source;
+        const bool any_source = (wheel_next_source && ((wheel_open && g_custom_live) || speaker_input)) || held_source;
+        if (g_engine.visible_count() > 1 && any_source) {
             if (held_on_wheel.prev_source && !held_on_wheel.next_source && !wheel_next_source) g_engine.prev_station();
             else g_engine.next_station();
             resume_after_pause("switched source");

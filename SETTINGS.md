@@ -132,6 +132,7 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `pad_vol_down` | Advanced | Unassigned | Lowers Custom volume by five points without opening the wheel. |
 | `pad_shuffle` | Advanced | Unassigned | Temporarily toggles shuffle; asks Spotify to change shuffle if selected. |
 | `pad_repeat` | radio.ini only | Unassigned | Turns repeat song on or off, e.g. `LB+DOWN`. |
+| `pad_wheel_hold_repeat` | radio.ini only | Unassigned | Hold on the open wheel (for `pause_hold_seconds`) to turn repeat song on or off. Can share a wheel song button, e.g. `DOWN` with `pad_wheel_prev_track=DOWN`: a tap then plays the previous song when you let go. |
 | `scrub_step_seconds` | Controls → Radio wheel | `5` | On the Custom wheel or speaker screen, use R2/RT to fast-forward or L2/LT to rewind. Full presses move 1 to 20 seconds per step; a light press moves one second. Hold to repeat. |
 | `key_scrub_fwd` | Settings | `O` | Hold to seek forward in one-second steps with the Custom radio wheel or speaker screen open. |
 | `key_scrub_back` | Settings | `U` | Hold to seek backward in one-second steps with the Custom radio wheel or speaker screen open. |

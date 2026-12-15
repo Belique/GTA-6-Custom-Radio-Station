@@ -165,6 +165,7 @@ struct Config {
     // Held on the open wheel: play / pause, next / previous source. A hold button may also be a
     // wheel song button; its tap then skips the song on release (wheel_hold.hpp).
     WORD pad_wheel_pause = 0, pad_wheel_hold_next_source = 0, pad_wheel_hold_prev_source = 0;
+    WORD pad_wheel_hold_repeat = 0;                     // hold on the open wheel: repeat song on / off
     float pause_hold_seconds = 2.0f, source_hold_seconds = 4.0f;   // 0 = on press
     // controls_preset, for the controls box: 0 custom (keys and buttons), 1 keyboard (keys only),
     // 2 xbox / dualsense (buttons only), 3 auto (whichever was used last).
@@ -433,6 +434,8 @@ const char kDefaultIni[] =
     "pad_wheel_pause=\n"
     "pad_wheel_hold_next_source=\n"
     "pad_wheel_hold_prev_source=\n"
+    "; hold on the open wheel to turn repeat song on or off (uses pause_hold_seconds), e.g. DOWN\n"
+    "pad_wheel_hold_repeat=\n"
     "pause_hold_seconds=2\n"
     "source_hold_seconds=4\n"
     "pad_next_source=\n"
@@ -642,6 +645,7 @@ bool parse_binding(Config& c, const std::string& k, const std::string& v)
     if (k == "PAD_WHEEL_PAUSE") { c.pad_wheel_pause = parse_pad(v); return true; }
     if (k == "PAD_WHEEL_HOLD_NEXT_SOURCE") { c.pad_wheel_hold_next_source = parse_pad(v); return true; }
     if (k == "PAD_WHEEL_HOLD_PREV_SOURCE") { c.pad_wheel_hold_prev_source = parse_pad(v); return true; }
+    if (k == "PAD_WHEEL_HOLD_REPEAT") { c.pad_wheel_hold_repeat = parse_pad(v); return true; }
     return false;
 }
 
@@ -1408,7 +1412,7 @@ struct WheelSession {
 // A wheel song button that is also a hold button skips on release instead (WheelHolds).
 static bool hold_shared(WORD chord) {
     return chord && (chord==g_cfg.pad_wheel_pause || chord==g_cfg.pad_wheel_hold_next_source ||
-                     chord==g_cfg.pad_wheel_hold_prev_source);
+                     chord==g_cfg.pad_wheel_hold_prev_source || chord==g_cfg.pad_wheel_hold_repeat);
 }
 static int track_step(bool next,bool previous,bool custom_wheel,uint64_t seen,uint64_t now) {
     if(wheel_input_open(custom_wheel,seen,now)) {
@@ -1424,12 +1428,12 @@ static int track_step(bool next,bool previous,bool custom_wheel,uint64_t seen,ui
 }
 // Hold actions on the open wheel, and the song taps that share their buttons.
 struct WheelHolds {
-    fm::WheelHold next_song,prev_song,next_source,prev_source,pause;
-    struct Fired {bool next_song=false,prev_song=false,next_source=false,prev_source=false,pause=false;};
+    fm::WheelHold next_song,prev_song,next_source,prev_source,pause,repeat;
+    struct Fired {bool next_song=false,prev_song=false,next_source=false,prev_source=false,pause=false,repeat=false;};
     Fired poll(bool open,WORD pad,uint64_t now) {
         auto ms=[](float s){return uint64_t(std::lround(std::clamp(s,0.f,10.f)*1000));};
         const uint64_t source_ms=ms(g_cfg.source_hold_seconds),pause_ms=ms(g_cfg.pause_hold_seconds);
-        auto partner_ms=[&](WORD c){return c==g_cfg.pad_wheel_pause?pause_ms:source_ms;};
+        auto partner_ms=[&](WORD c){return (c==g_cfg.pad_wheel_pause || c==g_cfg.pad_wheel_hold_repeat)?pause_ms:source_ms;};
         using G=fm::WheelHold;
         auto tap=[&](G& s,WORD c){
             return hold_shared(c) && s.poll(c,true,true,partner_ms(c),open,pad,now)==G::tap;
@@ -1441,6 +1445,7 @@ struct WheelHolds {
         f.next_source=held(next_source,g_cfg.pad_wheel_hold_next_source,source_ms);
         f.prev_source=held(prev_source,g_cfg.pad_wheel_hold_prev_source,source_ms);
         f.pause=held(pause,g_cfg.pad_wheel_pause,pause_ms);
+        f.repeat=held(repeat,g_cfg.pad_wheel_hold_repeat,pause_ms);
         return f;
     }
 };
@@ -1490,6 +1495,13 @@ static uint64_t seek_sample(const WheelSession& session,bool car,bool menu_open,
 }
 WheelSeek wheel_seek;
 fm::RadioEngine g_engine;
+void toggle_repeat()
+{
+    g_cfg.repeat = !g_cfg.repeat;
+    g_engine.set_repeat(g_cfg.repeat);
+    logf("custom-radio: repeat %s", g_cfg.repeat ? "on" : "off");
+    note(g_cfg.repeat ? "Repeat song on" : "Repeat song off");
+}
 
 // Prefer provider identity. Older state files have only a name and index; keep
 // the indexed match when two sources have the same name, never the last match.
@@ -1657,6 +1669,8 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
         bind("Play / pause",g_cfg.key_pause,pad_name(g_cfg.pad_pause));
         if(g_cfg.pad_wheel_pause && g_cfg.pad_wheel_pause!=g_cfg.pad_pause)
             bind(fm::hold_label("Play / pause",g_cfg.pause_hold_seconds),0,pad_name(g_cfg.pad_wheel_pause));
+        if(g_cfg.pad_wheel_hold_repeat)
+            bind(fm::hold_label("Repeat song",g_cfg.pause_hold_seconds),0,pad_name(g_cfg.pad_wheel_hold_repeat));
         bind("Next song",g_cfg.key_next_track,either(g_cfg.pad_wheel_next_track,g_cfg.pad_next_track));
         bind("Previous song",g_cfg.key_prev_track,either(g_cfg.pad_wheel_prev_track,g_cfg.pad_prev_track));
         bind("Seek forward",g_cfg.key_scrub_fwd,xbox_names()?"RT":"R2");
@@ -2093,12 +2107,7 @@ void VISE_CALL on_tick(void*, double dt)
         logf("custom-radio: shuffle %s", g_cfg.shuffle ? "on" : "off");
         note(g_cfg.shuffle ? "Shuffle on" : "Shuffle off");
     }
-    if (k_repeat) {
-        g_cfg.repeat = !g_cfg.repeat;
-        g_engine.set_repeat(g_cfg.repeat);
-        logf("custom-radio: repeat %s", g_cfg.repeat ? "on" : "off");
-        note(g_cfg.repeat ? "Repeat song on" : "Repeat song off");
-    }
+    if (k_repeat) toggle_repeat();
 
     if (k_toggle && !g_cfg.radio_off_mode) {
         g_custom_on = !g_custom_on;
@@ -2379,6 +2388,7 @@ void VISE_CALL on_tick(void*, double dt)
             g_user_paused=!g_user_paused;
             logf("custom-radio: %s (held on the wheel)",g_user_paused?"paused":"playing");
         }
+        if(held_on_wheel.repeat)toggle_repeat();
         const auto held_key=[&](int key){return focused && key && (GetAsyncKeyState(key)&0x8000);};
         const int seek=wheel_seek.poll(allowed && sample && g_active && !g_user_paused && !step,sample,now,g_lt,g_rt,
                                        held_key(g_cfg.key_scrub_fwd),held_key(g_cfg.key_scrub_back),g_cfg.scrub_step);

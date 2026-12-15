@@ -905,6 +905,14 @@ XInputGetStateFn g_xinput = nullptr;
 
 bool game_focused()
 {
+    // Under Wine / Proton the game keeps running and reading the controller while another Linux window
+    // has the focus, but Wine then reports no foreground window of ours. Treating that as "unfocused"
+    // paused the radio and hid its HUD and controls while the game was still being played.
+    static const bool wine = [] {
+        HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+        return nt && GetProcAddress(nt, "wine_get_version") != nullptr;
+    }();
+    if (wine) return true;
     DWORD pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     return pid == GetCurrentProcessId();

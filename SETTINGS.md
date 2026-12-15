@@ -19,7 +19,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `game_radio_volume` | Settings | `100` | Scales the built-in stations separately from Custom Radio. 100% leaves their level unchanged. The game's Media slider still applies, and the stock-volume adjustment needs its hook. |
 | `shuffle` | Settings | `1` | Shuffles local, YouTube and Plex tracks. When Spotify is selected, the mod also asks its player to change shuffle. |
 | `repeat` | Settings | `0` | `1` plays the same song again when it ends (local, YouTube, Plex; not Spotify, Apple Music or TIDAL). |
-| `repeat_count` | Settings | `0` | How many times the song plays again with repeat on (0-99). `0` repeats until you turn it off; after the last repeat the next song plays and repeat turns off. |
+| `repeat_count` | Advanced | `0` | How many times the song plays again with repeat on (0-99). `0` repeats until you turn it off; after the last repeat the next song plays and repeat turns off. |
 | `radio_clock` | Settings | `1` | Keeps track libraries moving while tuned away or out of range. It does not advance Spotify or live streams, or run while paused. |
 | `pause_when_unfocused` | Settings | `0` | Pauses Custom when you switch to another app. The radio settings window still counts as part of the game. |
 | `level_songs` | Settings | `1` | Evens out local, YouTube and Plex track loudness. Uses ReplayGain when present; otherwise the mod measures loudness in the background. Starts with the next track. |

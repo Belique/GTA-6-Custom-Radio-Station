@@ -36,6 +36,7 @@ constexpr Placement settings_order[]={
     {"source_hold_seconds",controls_tab,wheel_section,"Source hold (seconds)"},
     {"pad_wheel_pause",controls_tab,wheel_section,"Play / pause (hold)"},
     {"pause_hold_seconds",controls_tab,wheel_section,"Play / pause hold (seconds)"},
+    {"pad_wheel_hold_repeat",controls_tab,wheel_section,"Repeat song (hold)"},
     {"wheel_volume",controls_tab,wheel_section,"Wheel volume controls"},
     {"pad_wheel_vol_up",controls_tab,wheel_section,"Volume up"},
     {"pad_wheel_vol_down",controls_tab,wheel_section,"Volume down"},
@@ -51,6 +52,7 @@ constexpr Placement settings_order[]={
     {"key_scrub_fwd",controls_tab,keyboard_section,"Seek forward"},
     {"key_scrub_back",controls_tab,keyboard_section,"Rewind"},
     {"key_shuffle",controls_tab,keyboard_section,"Toggle shuffle"},
+    {"key_repeat",controls_tab,keyboard_section,"Toggle repeat song"},
     {"key_toggle",controls_tab,keyboard_section,"Toggle Custom Radio"},
 
     {"music_boost",advanced_tab,"Audio","Music boost"},
@@ -77,6 +79,7 @@ constexpr Placement settings_order[]={
     {"pad_vol_up",advanced_tab,pad_section,"Volume up","pad_wheel_vol_up"},
     {"pad_vol_down",advanced_tab,pad_section,"Volume down","pad_wheel_vol_down"},
     {"pad_shuffle",advanced_tab,pad_section,"Toggle shuffle"},
+    {"pad_repeat",advanced_tab,pad_section,"Toggle repeat song"},
     {"pad_toggle",advanced_tab,pad_section,"Toggle Custom Radio"},
 };
 // The stock meter uses Value for the handle AND its integer readout.

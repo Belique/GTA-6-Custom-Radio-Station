@@ -167,7 +167,7 @@ int main(int argc, char **argv) {
     T(field("radio_clock")->label=="Radio Clock" && field("radio_clock")->def=="1");
     T(field("pause_when_unfocused")->label=="Pause when unfocused" && field("pause_when_unfocused")->def=="0");
     T(values(cfg).at("radio_clock")=="1" && values(cfg).at("pause_when_unfocused")=="0");
-    T(keys.size() == 100 && !keys.count("pad_scrub_hold"));
+    T(keys.size() == 104 && !keys.count("pad_scrub_hold"));
     T(keys.count("key_add_youtube") == 0 && keys.count("pad_add_youtube") == 0);
     T(field("now_playing") && field("now_playing")->def == "1" && valid(*field("now_playing"), "2"));
     T(field("now_playing_x")->tier == Tier::ini && field("now_playing_y")->tier == Tier::ini);
@@ -245,9 +245,10 @@ int main(int argc, char **argv) {
         // Every preset is a complete, valid binding set, built for the hold D-pad Left radio wheel.
         size_t bindings = 0;
         for (auto &f : fields()) bindings += f.kind == "key" || f.kind == "pad";
-        T(bindings == 28);
+        T(bindings == 31);
         // Shuffle and Custom on/off stay the user's own under every preset.
-        for (const char *kept : {"key_shuffle", "pad_shuffle", "key_toggle", "pad_toggle"})
+        for (const char *kept : {"key_shuffle", "pad_shuffle", "key_toggle", "pad_toggle", "key_repeat", "pad_repeat",
+                                 "pad_wheel_hold_repeat"})
             T(field(kept) && !preset_binding(kept));
         T(preset_binding("key_pause") && preset_binding("pad_wheel_vol_up"));
         bindings = binding_keys().size();

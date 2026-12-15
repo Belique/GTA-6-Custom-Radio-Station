@@ -25,6 +25,7 @@ static constexpr Binding bindings[] = {
     {"Previous source", "key_prev_source", "pad_prev_source", Tier::regular},
     {"Toggle Custom", "key_toggle", "pad_toggle", Tier::advanced},
     {"Shuffle", "key_shuffle", "pad_shuffle", Tier::advanced},
+    {"Repeat song", "key_repeat", "pad_repeat", Tier::advanced},
     {"Seek forward", "key_scrub_fwd", "", Tier::advanced},
     {"Seek back", "key_scrub_back", "", Tier::advanced},
     {"Wheel volume up", "", "pad_wheel_vol_up", Tier::advanced},

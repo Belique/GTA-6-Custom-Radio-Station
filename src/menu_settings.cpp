@@ -282,9 +282,10 @@ bool replace_file(const std::filesystem::path &p, const std::string &old, const 
     }
     return true;
 }
-// Shuffle and Custom on/off stay yours under every preset: assign them any time.
+// Shuffle, repeat and Custom on/off stay yours under every preset: assign them any time.
 static bool kept_by_user(const std::string &key) {
-    return key == "key_shuffle" || key == "pad_shuffle" || key == "key_toggle" || key == "pad_toggle";
+    return key == "key_shuffle" || key == "pad_shuffle" || key == "key_toggle" || key == "pad_toggle" ||
+           key == "key_repeat" || key == "pad_repeat" || key == "pad_wheel_hold_repeat";
 }
 const std::vector<std::string> &binding_keys() {
     static const std::vector<std::string> keys = [] {

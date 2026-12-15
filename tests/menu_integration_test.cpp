@@ -463,12 +463,25 @@ int wmain(int argc, wchar_t **argv) {
                 shown.at("key_pause").empty() && shown.at("pad_pause").empty());
         const auto locked=get(ini);
         const auto refused=save_option(*fm::menu::field("pad_wheel_vol_up"),"Y","LB");
-        REQUIRE(refused.find("controls_preset=xbox")!=std::string::npos && get(ini)==locked);
+        REQUIRE(refused.find("xbox preset")!=std::string::npos && get(ini)==locked);
         REQUIRE(!save_option(*fm::menu::field("key_pause"),"","F7").empty() && get(ini)==locked);
+        // Choosing a preset in the menu saves it for the next start; the running controls stay.
+        const auto& preset=*fm::menu::field("controls_preset");
+        const auto device=g_cfg.controls_device;
+        const auto next_track=g_cfg.pad_wheel_next_track;
+        REQUIRE(save_option(preset,"xbox","auto").empty() && fm::menu::values(get(ini)).at("controls_preset")=="auto");
+        REQUIRE(g_cfg.controls_device==device && g_cfg.pad_wheel_next_track==next_track);
+        REQUIRE(parse_config(get(ini)).controls_device==3);
+        // Back to Custom and a rebind in one save (Restore all): the new preset decides.
+        REQUIRE(save_options({{&preset,"auto","custom"},{fm::menu::field("pad_wheel_vol_up"),"LB","Y"}}).empty());
+        REQUIRE(g_cfg.pad_wheel_vol_up==XINPUT_GAMEPAD_Y && parse_config(get(ini)).controls_device==0);
+        // Hold times save from the menu and apply at once.
+        REQUIRE(save_option(*fm::menu::field("source_hold_seconds"),"4","2.5").empty() && g_cfg.source_hold_seconds==2.5f);
+        REQUIRE(save_option(*fm::menu::field("source_hold_seconds"),"2.5","4").empty() && g_cfg.source_hold_seconds==4.0f);
         put(ini,before);
         REQUIRE(g_menu.act.load(shown) && shown.at("pad_wheel_next_track")=="UP" &&
                 shown.find("pad_wheel_vol_up")==shown.end());
-        std::cout<<"PASS controls preset: menu shows the preset and refuses to rebind; custom restores the lines.\n";
+        std::cout<<"PASS controls preset: menu shows the preset, saves it for the next start and refuses to rebind; custom restores the lines.\n";
     }
     // Settings save updates the live value but not other pending or unrelated keys.
     REQUIRE(save_option(*fm::menu::field("volume"), "35", "64").empty());

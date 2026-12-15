@@ -109,7 +109,7 @@ DualSense, DualSense Edge and DualShock 4 work directly without DSX or DS4Window
 
 ### Controls presets
 
-Set `controls_preset` in `radio.ini` to replace every shortcut with one clean layout, then restart. A new `radio.ini` has it as the first setting; an update adds it to the end of your existing file.
+Choose **Controls preset** at the top of **Settings → Controls** (or set `controls_preset` in `radio.ini`) to replace every shortcut with one clean layout, then **restart the game**. The menu reminds you when you save.
 
 | Value | What you get |
 | :--- | :--- |
@@ -128,7 +128,7 @@ The controller layout suits the game's **hold D-pad Left** radio wheel. Everythi
 | Volume up / down | Y / B | Triangle / Circle | `=` / `-` |
 | Fast-forward / rewind | RT / LT | R2 / L2 | O / U |
 
-A tap changes the song when you let go, so holding never also skips. Change the hold times with `source_hold_seconds` and `pause_hold_seconds`; the controls box shows them, for example **Next source (hold 4s)**. Holds work in a car and on foot, with headphones or at a speaker. While a preset is set, the menu shows its bindings and explains how to switch back to `custom` before rebinding. See [Controls presets](SETTINGS.md#controls-presets) for details.
+A tap changes the song when you let go, so holding never also skips. Change the hold times under **Controls → Controller - Radio wheel**; the controls box shows them, for example **Next source (hold 4s)**. Holds work in a car and on foot, with headphones or at a speaker. While a preset is set, the menu shows its bindings greyed out; choose **Custom** to change them. See [Controls presets](SETTINGS.md#controls-presets) for details.
 
 ## In-game settings
 
@@ -267,7 +267,7 @@ To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 | Spotify is silent after quitting | Play a song and check Spotify's volume and mute switch in Windows Volume Mixer. |
 | Missing progress bar or legend | In **Appearance**, check **Show progress bar** and **Show radio controls**. Check `enable_overlay` in `vise.ini`. With `enable_overlay=true`, the mod can draw through VISE. If it uses a separate window instead, try borderless or windowed mode. Game-only recordings may miss that window. Check `radio HUD:` in the log. |
 | Wrong buttons or missing icons | Check your bindings, `controls_preset` in `radio.ini` and **Appearance → Controller icons**. Use the full installer to restore missing theme files. |
-| Can't rebind in the menu | A `controls_preset` other than `custom` owns every binding. Set `controls_preset=custom` in `radio.ini` and restart. |
+| Can't rebind in the menu | A controls preset owns every binding. Set **Controls → Controls preset** to **Custom** and restart. |
 | New settings are missing from `radio.ini` | The mod adds them when it starts. If they're still missing, the installer ran on its own and fetched the public release instead of the build you extracted. Run it from the extracted folder, beside `plugins` and `SOURCE.txt`. |
 | Inputs happen twice | If Larp or Vodka already handles keyboard input, close the game, rename `plugins\vise-mnk.asi` to `vise-mnk.asi.off` and restart. Rename it back to undo. |
 

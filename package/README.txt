@@ -181,9 +181,9 @@ opens the wheel in a wheel binding.
 Controls presets
 ~~~~~~~~~~~~~~~~
 
-Set controls_preset in radio.ini to replace every shortcut with one clean
-layout, then restart. A new radio.ini has it as the first setting; an update
-adds it to the end of your existing file.
+Choose Controls preset at the top of Settings > Controls (or set
+controls_preset in radio.ini) to replace every shortcut with one clean layout,
+then restart the game. The menu reminds you when you save.
 
 custom
   The default. Your own bindings from the menu or the key_ and pad_ lines.
@@ -209,10 +209,10 @@ Volume up / down       Y / B              Triangle / Circle     = / -
 Fast-forward / rewind  RT / LT            R2 / L2               O / U
 
 A tap changes the song when you let go, so holding never also skips. Change the
-hold times with source_hold_seconds and pause_hold_seconds; the controls box
-shows them, for example Next source (hold 4s). Holds work in a car and on foot,
+hold times under Controls > Controller - Radio wheel; the controls box shows
+them, for example Next source (hold 4s). Holds work in a car and on foot,
 with headphones or at a speaker. While a preset is set, the menu shows its
-bindings and explains how to switch back to custom before rebinding.
+bindings greyed out; choose Custom to change them.
 
 IN-GAME SETTINGS
 ----------------
@@ -468,8 +468,8 @@ Wrong buttons or missing icons
   icons. Use the full installer to restore missing theme files.
 
 Can't rebind in the menu
-  A controls_preset other than custom owns every binding. Set
-  controls_preset=custom in radio.ini and restart.
+  A controls preset owns every binding. Set Controls > Controls preset to
+  Custom and restart.
 
 New settings are missing from radio.ini
   The mod adds them when it starts. If they're still missing, the installer ran

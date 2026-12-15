@@ -79,14 +79,16 @@ static std::string save_options(const std::vector<fm::menu::SettingEdit>& edits)
     std::string text, err;
     if (!fm::menu::read_file(path,text)) return "Could not load your radio settings.";
     const auto current = fm::menu::values(text);
-    const auto preset_line=current.find("controls_preset");
-    const auto* preset=preset_line==current.end()?nullptr:fm::menu::controls_preset(preset_line->second);
+    // The preset after this save: a batch that also sets Controls preset uses its new value.
+    auto preset_value=current.count("controls_preset")?current.at("controls_preset"):std::string{};
+    for(const auto& edit:edits) if(edit.field->key=="controls_preset") preset_value=edit.after;
+    const auto* preset=fm::menu::controls_preset(preset_value);
     auto next=text;
     for(const auto& edit:edits){
         const auto& f=*edit.field;
         if(f.tier==fm::menu::Tier::ini) return "This setting is managed in radio.ini.";
         if(preset && (f.kind=="key" || f.kind=="pad"))
-            return "Controls come from controls_preset="+preset->name+" in radio.ini. Set it to custom to rebind.";
+            return "Controls come from the "+preset->name+" preset. Set Controls preset to Custom to change them.";
         if(!fm::menu::valid(f,edit.after)) return "Invalid setting.";
         const auto it=current.find(f.key);
         const auto& actual=it==current.end()?f.def:it->second;

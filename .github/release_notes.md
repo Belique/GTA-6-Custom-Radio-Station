@@ -3,9 +3,9 @@ Play your own music (MP3, FLAC, WAV, OGG, MP4 / M4A / AAC, WMA), YouTube / YouTu
 
 ### Unreleased — Controls presets
 
-- **One line for every shortcut.** Set `controls_preset` in `radio.ini` to `auto`, `xbox`, `dualsense` or `keyboard`, then restart. `custom`, the default, keeps your own bindings. An update adds the line to the end of your existing `radio.ini`.
+- **One setting for every shortcut.** Choose **Controls preset** at the top of **Settings → Controls** (Automatic, Xbox, DualSense or Keyboard), then restart the game. Custom, the default, keeps your own bindings. It's also `controls_preset` in `radio.ini`.
 - **Built for the hold D-pad Left wheel.** The controller presets keep everything under your right thumb: tap Menu / View (Options / Create) for the next or previous song, hold them for 4 seconds for the next or previous source, hold RS (R3) for 2 seconds to play or pause, and use Y / B (Triangle / Circle) for volume. The D-pad, bumpers and A / Cross stay with the game.
-- **Adjustable hold times.** `source_hold_seconds` and `pause_hold_seconds` set them, and the controls box shows them, for example **Next source (hold 4s)**. Holds work in a car and on foot, with headphones or at a speaker.
+- **Adjustable hold times** under **Controls → Controller - Radio wheel**, next to the new hold buttons, and the controls box shows them, for example **Next source (hold 4s)**. Holds work in a car and on foot, with headphones or at a speaker.
 - **`auto` follows your device.** Keyboard keys and controller buttons work together, and the controls box switches to the device you used last. The `keyboard` preset no longer shows R2 / L2 in the controls box or beside the seek bar.
 
 ### 1.7.3 — Native radio settings on VISE 0.5.0

@@ -78,7 +78,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 
 ### Controls presets
 
-`controls_preset` is the first setting in a new `radio.ini`. An update adds it to the end of an existing file instead; you can move the line. It decides where every shortcut comes from. Restart the game after changing it.
+Choose **Controls preset** at the top of **Settings → Controls**, or set `controls_preset` in `radio.ini` (the first setting in a new file; an update adds it to the end of an existing one). It decides where every shortcut comes from. **Restart the game after changing it**; the menu reminds you when you save. Until then your current controls stay active.
 
 | Value | What you get |
 | --- | --- |
@@ -88,7 +88,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `dualsense` | The same controls on a DualSense, DualSense Edge or DualShock 4, written with PlayStation names. |
 | `keyboard` | Keyboard shortcuts only. All controller shortcuts are unassigned, and the controls box and seek bar show no controller buttons. The triggers still seek if you pick up a controller. |
 
-A preset is a complete, clean set: it assigns every binding, and anything not listed for it is unassigned. While a preset is selected, the `key_*` and `pad_*` lines are ignored, the menu shows the preset's bindings, and rebinding in the menu explains how to switch back to `custom`. Your own lines stay in the file for when you return to `custom`.
+A preset is a complete, clean set: it assigns every binding, and anything not listed for it is unassigned. While a preset is selected, the `key_*` and `pad_*` lines are ignored and the menu shows the preset's bindings greyed out; choose **Custom** to change them. **Restore all** on Controls first sets the preset back to Custom and keeps your own bindings. Your own lines stay in the file for when you return to `custom`.
 
 The controller presets are built for the game's **press and hold D-pad Left** radio wheel. Your left thumb stays on D-pad Left, so the other D-pad directions are out of reach. On the open wheel the bumpers change stations and A / Cross turns the radio on and off. So the presets never use the D-pad, the bumpers, the left stick or A / Cross. Everything sits under your right thumb. The two centre buttons change songs with a tap and sources with a hold; the face buttons change volume, and holding R3 pauses:
 
@@ -103,7 +103,7 @@ The controller presets are built for the game's **press and hold D-pad Left** ra
 
 `auto` has the `keyboard` column and the controller column at the same time. Xbox and DualSense use the same physical buttons, so `auto` works with either; the names on screen follow the controller you pressed last.
 
-When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times with `source_hold_seconds` and `pause_hold_seconds` (0 to 10 seconds; 0 acts on press); they apply with any preset, and the controls box shows them, for example **Next source (hold 4s)**. They work the same in a car and on foot, with headphones or a speaker's radio screen.
+When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times under **Controls → Controller - Radio wheel** (`source_hold_seconds`, `pause_hold_seconds`: 0 to 10 seconds, half-second slider steps, 0 acts on press); they apply with any preset, and the controls box shows them, for example **Next source (hold 4s)**. They work the same in a car and on foot, with headphones or a speaker's radio screen.
 
 Seeking with the triggers is built in and works the same in every preset. The controller presets leave the shortcuts for when the wheel is closed unassigned, because those would fire while you drive. Keyboard song, volume, source and pause keys work without the wheel, as described below. The preset doesn't change **Controller icons**: choose PlayStation there if your DualSense appears as an Xbox controller.
 
@@ -113,7 +113,7 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 
 | Key | Where | Default | What it does |
 | --- | --- | --- | --- |
-| `controls_preset` | INI only | `custom` | Takes every shortcut from the `auto`, `xbox`, `dualsense` or `keyboard` preset. `custom` uses the binding lines below. Read at startup. |
+| `controls_preset` | Settings | `custom` | Takes every shortcut from the `auto` (Automatic), `xbox`, `dualsense` or `keyboard` preset. `custom` uses the bindings below. Restart the game after changing it. |
 | `key_toggle` | Settings | Unassigned | Optional in wheel mode. LarpCity uses F8 for vehicle camera auto-centering. |
 | `key_pause` | Settings | `PAUSE` | Pauses or resumes the current Custom source. |
 | `key_next_track` | Settings | `END` | Skips to the next track in the current source. |
@@ -138,11 +138,11 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `volume_step` | Settings | `5` | 1 to 10 percentage points per wheel press. Other volume shortcuts stay at five. |
 | `pad_wheel_next_track` | Settings | `UP` | Next song with Custom selected on the wheel or a supported speaker screen. |
 | `pad_wheel_prev_track` | Settings | `DOWN` | Previous song with Custom selected on the wheel or a supported speaker screen. |
-| `pad_wheel_pause` | INI only | Unassigned | Hold on the wheel or a supported speaker screen to pause or resume Custom. |
-| `pad_wheel_hold_next_source` | INI only | Unassigned | Hold on the wheel or speaker screen for the next source. Can share a button with `pad_wheel_next_track`: a tap then skips the song on release. |
-| `pad_wheel_hold_prev_source` | INI only | Unassigned | Hold on the wheel or speaker screen for the previous source. Can share a button with `pad_wheel_prev_track`. |
-| `pause_hold_seconds` | INI only | `2` | How long to hold `pad_wheel_pause`, 0-10 seconds. 0 acts on press. |
-| `source_hold_seconds` | INI only | `4` | How long to hold the source hold buttons, 0-10 seconds. 0 acts on press, and a song tap on the same button never fires. |
+| `pad_wheel_pause` | Settings | Unassigned | Hold on the wheel or a supported speaker screen to pause or resume Custom. |
+| `pad_wheel_hold_next_source` | Settings | Unassigned | Hold on the wheel or speaker screen for the next source. Can share a button with `pad_wheel_next_track`: a tap then skips the song on release. |
+| `pad_wheel_hold_prev_source` | Settings | Unassigned | Hold on the wheel or speaker screen for the previous source. Can share a button with `pad_wheel_prev_track`. |
+| `pause_hold_seconds` | Settings | `2` | How long to hold `pad_wheel_pause`, 0-10 seconds. 0 acts on press. |
+| `source_hold_seconds` | Settings | `4` | How long to hold the source hold buttons, 0-10 seconds. 0 acts on press, and a song tap on the same button never fires. |
 | `pad_wheel_source` | Settings | `X` | Switches Custom's source from the wheel or a supported speaker. |
 | `pad_next_source` | Advanced | Unassigned | Cycles forward through Custom's available music sources. |
 | `pad_prev_source` | Advanced | Unassigned | Cycles backward through Custom's available music sources. |

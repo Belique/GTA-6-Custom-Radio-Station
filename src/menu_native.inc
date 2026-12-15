@@ -16,6 +16,7 @@ constexpr int appearance_tab=3,controls_tab=4;
 constexpr char wheel_section[]="Controller - Radio wheel";
 constexpr char keyboard_section[]="Keyboard shortcuts";
 constexpr char pad_section[]="Controller - Anytime";
+constexpr char preset_section[]="Preset";
 struct Placement {
     const char* key;
     int tab;
@@ -24,10 +25,17 @@ struct Placement {
     const char* wheel_key=nullptr;
 };
 constexpr Placement settings_order[]={
+    {"controls_preset",controls_tab,preset_section,"Controls preset"},
+
     {"pad_wheel_next_track",controls_tab,wheel_section,"Next song"},
     {"pad_wheel_prev_track",controls_tab,wheel_section,"Previous song"},
     {"scrub_step_seconds",controls_tab,wheel_section,"Seek step (seconds)"},
     {"pad_wheel_source",controls_tab,wheel_section,"Next source"},
+    {"pad_wheel_hold_next_source",controls_tab,wheel_section,"Next source (hold)"},
+    {"pad_wheel_hold_prev_source",controls_tab,wheel_section,"Previous source (hold)"},
+    {"source_hold_seconds",controls_tab,wheel_section,"Source hold (seconds)"},
+    {"pad_wheel_pause",controls_tab,wheel_section,"Play / pause (hold)"},
+    {"pause_hold_seconds",controls_tab,wheel_section,"Play / pause hold (seconds)"},
     {"wheel_volume",controls_tab,wheel_section,"Wheel volume controls"},
     {"pad_wheel_vol_up",controls_tab,wheel_section,"Volume up"},
     {"pad_wheel_vol_down",controls_tab,wheel_section,"Volume down"},
@@ -71,6 +79,9 @@ bool audio_meter(const Field& f){
     return f.key=="music_boost" || f.key=="level_target" || f.key=="spotify_boost";
 }
 constexpr int full_scale=100;
+// Wheel hold times move in tenths of a second; Now Playing time in milliseconds.
+bool hold_time(const Field& f){return f.key=="pause_hold_seconds" || f.key=="source_hold_seconds";}
+int slider_scale(const Field& f){return f.key=="now_playing_seconds"?1000:hold_time(f)?10:1;}
 const Placement* placement(const Field& f){
     for(const auto& p:settings_order)if(f.key==p.key)return &p;
     return nullptr;
@@ -222,7 +233,9 @@ void NativePane::refresh(){
                 }
             }
             if(!enabled){
-                if(key.starts_with("pad_wheel_vol_") || key=="volume_step")
+                if(shortcut(*f) && menu.preset_active())
+                    paragraph("Set Controls preset to Custom to change this.");
+                else if(key.starts_with("pad_wheel_vol_") || key=="volume_step")
                     paragraph("Turn on \"Wheel volume controls\" first.");
                 else if(key=="level_target" || key=="level_mode")
                     paragraph("Turn on \"Even out song volume\" in Playback.");
@@ -254,7 +267,7 @@ void NativePane::refresh(){
             }else if(numeric(*f)){
                 const double x=std::strtod((valid(*f,v)?v:f->def).c_str(),nullptr);
                 const bool duration=f->key=="now_playing_seconds";
-                const int scale=duration?1000:1;
+                const int scale=slider_scale(*f);
                 if(audio_meter(*f)){
                     max=full_scale;
                     auto position=[&](double val){
@@ -280,6 +293,9 @@ void NativePane::refresh(){
                     stride=256;
                     if(auto warning=cache_warning(*f,v); !warning.empty())help=warning+"\n\n"+help;
                     if(enabled)paragraph("Select for presets or an exact size.");
+                }else if(hold_time(*f)){
+                    stride=5;   // half a second
+                    if(enabled)paragraph("Current: "+display+"\nSelect to enter a time in seconds.");
                 }else if(duration){
                     stride=100;
                     if(enabled)paragraph("Current: "+display+"\nSelect to enter a time in seconds.");
@@ -290,7 +306,8 @@ void NativePane::refresh(){
                 kind=NativeRow::action;
                 label+=": "+display;
             }
-            if(f->restart)paragraph("Restart the game for this change to take effect.");
+            if(f->key=="controls_preset")paragraph("Restart the game after choosing a preset. Until then your current controls stay active.");
+            else if(f->restart)paragraph("Restart the game for this change to take effect.");
             paragraph("Default: "+keycap(*f,menu.display(*f,f->def)));
             add(t,section,f->key,label,help,kind,now,max,enabled);
             if(menu.loaded && differs_from_default(*f,menu.pending_slider==f?menu.pending_value:menu.setting(*f))){
@@ -330,7 +347,11 @@ void NativePane::restore(const Field* f,std::string from){
     else menu.flush_slider();
     if(current_tab<0 || current_tab>advanced_tab)return;
     std::vector<SettingEdit> edits;
+    // Under a preset the shortcut rows show the preset, not the file: reset the preset to
+    // Custom and leave them. Your own shortcuts then reappear and can be reset in turn.
+    const bool preset=menu.preset_active();
     for(const auto* entry:pages[current_tab]){
+        if(preset && shortcut(*entry))continue;
         if((!f || entry==f) && differs_from_default(*entry,menu.setting(*entry)))
             edits.push_back({entry,menu.setting(*entry),entry->def});
     }
@@ -345,6 +366,7 @@ void NativePane::restore(const Field* f,std::string from){
                     menu.inline_error.clear();
                 }
             }
+            for(const auto& edit:edits)menu.reload_after(*edit.field);
         }
     }
     cancel();navigate(Page::root,from);feedback=from;
@@ -612,7 +634,7 @@ bool NativePane::apply(unsigned ix,int value,uint32_t token){
                 menu.pending_slider=f;
                 double result=raw;
                 if(audio_meter(*f))result=f->low+(f->high-f->low)*offset/full_scale;
-                else if(f->key=="now_playing_seconds")result/=1000.;
+                else result/=slider_scale(*f);
                 menu.pending_value=number(result);
                 menu.slider_due=GetTickCount64()+190;
             }

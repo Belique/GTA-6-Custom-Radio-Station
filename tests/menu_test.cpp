@@ -162,7 +162,8 @@ int main(int argc, char **argv) {
         T(valid(f, f.def));
         T(!f.description.empty() && f.description.size() <= 74);
     }
-    for(const auto &f:fields()) if(f.tier!=Tier::ini) { T(!f.restart); }
+    // In the menu only the controls preset waits for a restart (the menu says so when it saves).
+    for(const auto &f:fields()) if(f.tier!=Tier::ini) { T(!f.restart || f.key == "controls_preset"); }
     T(field("radio_clock")->label=="Radio Clock" && field("radio_clock")->def=="1");
     T(field("pause_when_unfocused")->label=="Pause when unfocused" && field("pause_when_unfocused")->def=="0");
     T(values(cfg).at("radio_clock")=="1" && values(cfg).at("pause_when_unfocused")=="0");
@@ -172,10 +173,13 @@ int main(int argc, char **argv) {
     T(field("now_playing_x")->tier == Tier::ini && field("now_playing_y")->tier == Tier::ini);
     for (const char *k : {"silence_clone", "mute_game_radio", "play_outside_car", "outside_range", "outside_volume",
                           "car_muffle", "play_from_radios", "radio_range", "radio_volume", "spatial_sound", "mode",
-                          "game_sound", "media_slider", "station_icon", "youtube_auto_update", "custom_logo",
-                          "controls_preset", "pad_wheel_pause", "pad_wheel_hold_next_source",
-                          "pad_wheel_hold_prev_source", "pause_hold_seconds", "source_hold_seconds"})
+                          "game_sound", "media_slider", "station_icon", "youtube_auto_update", "custom_logo"})
         T(field(k) && field(k)->tier == Tier::ini);
+    // The controls preset and the held wheel actions live in Settings -> Controls and apply at once.
+    for (const char *k : {"controls_preset", "pad_wheel_pause", "pad_wheel_hold_next_source",
+                          "pad_wheel_hold_prev_source", "pause_hold_seconds", "source_hold_seconds"})
+        T(field(k) && field(k)->tier == Tier::regular && field(k)->group == "Controls" &&
+          field(k)->restart == (std::string(k) == "controls_preset"));
     for (const char *k : {"level_mode", "level_target", "music_boost", "spotify_player", "spotify_boost", "volume_step",
                           "youtube_cache_mb", "key_toggle"})
         T(field(k) && field(k)->tier == Tier::advanced);

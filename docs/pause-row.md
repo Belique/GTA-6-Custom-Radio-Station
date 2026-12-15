@@ -57,11 +57,15 @@ not visible in exclusive fullscreen, try borderless mode.
 * To rebind, select **Change key** or **Change button**, release the controls,
   then press the key or button combination. Review it and choose **Save**,
   **Try again** or **Cancel**. **Unassign** asks for confirmation.
-* With `controls_preset` set to `auto`, `xbox`, `dualsense` or `keyboard` in
-  `radio.ini`, the Controls pages show that preset's bindings and **Save** on a
-  binding explains how to switch back to `custom`. The hold-only wheel actions
-  (play / pause, next and previous source) and their hold times are INI-only. See
+* **Controls → Preset → Controls preset** (top of the tab) picks Custom,
+  Automatic, Xbox, DualSense or Keyboard. Restart the game after choosing one;
+  the menu says so when it saves. Under a preset the shortcut rows show its
+  bindings greyed out; choose Custom to change them. **Restore all** on Controls
+  sets the preset back to Custom first. See
   [Controls presets](../SETTINGS.md#controls-presets).
+* **Controller - Radio wheel** also has the held actions: **Next source (hold)**,
+  **Previous source (hold)**, **Play / pause (hold)** and their hold times
+  (0 to 10 seconds in half-second steps; select for an exact time, 0 acts on press).
 * **Sources → Local Files** lists local tracks and includes Open Music Folder.
   **Sources → YouTube Links** lists URLs and includes Add copied YouTube link.
   Both have Refresh. Each entry has a details page; failed links can be retried.

@@ -174,8 +174,9 @@ player.
 Presets: Set controls_preset at the top of radio.ini to xbox, dualsense or
 keyboard to replace every shortcut with a clean preset, then restart. The
 controller presets suit the game's hold D-pad Left radio wheel and leave the
-D-pad and bumpers to the game: Y / A (Triangle / Cross) change songs, B / X
-(Circle / Square) change volume and View (Create) switches source. custom, the default, keeps your own bindings.
+D-pad, bumpers and A / Cross to the game: Menu / View (Options / Create)
+change songs, Y / B (Triangle / Circle) change volume and X (Square) switches
+source. custom, the default, keeps your own bindings.
 
 Rebinding: Select the action under Controls or Advanced > Controller - Anytime.
 Choose Change key or Change button, release the controls, then press your new key

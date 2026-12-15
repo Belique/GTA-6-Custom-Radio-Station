@@ -204,7 +204,7 @@ int main(int argc, char **argv) {
                 T(value.empty() || pad == (p.name != "keyboard"));
                 if (!pad || value.empty()) continue;
                 T(key.starts_with("pad_wheel_"));   // wheel closed = driving: no anytime pad shortcuts
-                for (const char *busy : {"LEFT", "RIGHT", "UP", "DOWN", "RB", "LB", "R1", "L1", "LS", "RS", "L3", "R3"}) {
+                for (const char *busy : {"LEFT", "RIGHT", "UP", "DOWN", "RB", "LB", "R1", "L1", "LS", "RS", "L3", "R3", "A", "CROSS"}) {
                     std::string chord = "+" + value + "+";
                     T(chord.find(std::string("+") + busy + "+") == std::string::npos);
                 }
@@ -215,7 +215,7 @@ int main(int argc, char **argv) {
         T(!controls_preset("custom") && !controls_preset("") && !controls_preset("xbox360"));
         std::map<std::string, std::string> m{{"controls_preset", "dualsense"}, {"pad_wheel_vol_up", "UP"}, {"volume", "5"}};
         apply_controls_preset(m);
-        T(m.at("pad_wheel_vol_up") == "CIRCLE" && m.at("pad_wheel_source") == "CREATE" && m.at("key_pause").empty() && m.at("volume") == "5");
+        T(m.at("pad_wheel_vol_up") == "TRIANGLE" && m.at("pad_wheel_next_track") == "OPTIONS" && m.at("key_pause").empty() && m.at("volume") == "5");
         m = {{"controls_preset", "custom"}, {"pad_wheel_vol_up", "UP"}};
         apply_controls_preset(m);
         T(m.size() == 2 && m.at("pad_wheel_vol_up") == "UP");

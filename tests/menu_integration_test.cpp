@@ -266,9 +266,9 @@ int wmain(int argc, wchar_t **argv) {
         // controls_preset replaces every binding; custom, empty and unknown values keep the lines.
         const std::string lines="pad_wheel_next_track=LB\nkey_pause=F7\npad_pause=LB+B\n";
         const auto xbox=parse_config("controls_preset=xbox\n"+lines);
-        REQUIRE(xbox.pad_wheel_next_track==XINPUT_GAMEPAD_Y && xbox.pad_wheel_prev_track==XINPUT_GAMEPAD_A &&
-                xbox.pad_wheel_vol_up==XINPUT_GAMEPAD_B && xbox.pad_wheel_vol_down==XINPUT_GAMEPAD_X &&
-                xbox.pad_wheel_source==XINPUT_GAMEPAD_BACK);
+        REQUIRE(xbox.pad_wheel_next_track==XINPUT_GAMEPAD_START && xbox.pad_wheel_prev_track==XINPUT_GAMEPAD_BACK &&
+                xbox.pad_wheel_vol_up==XINPUT_GAMEPAD_Y && xbox.pad_wheel_vol_down==XINPUT_GAMEPAD_B &&
+                xbox.pad_wheel_source==XINPUT_GAMEPAD_X);
         REQUIRE(!xbox.key_pause && !xbox.pad_pause && !xbox.key_vol_up && !xbox.key_next && !xbox.key_scrub_fwd);
         // The preset wins wherever its line is, and the last controls_preset line wins.
         const auto late=parse_config(lines+"controls_preset=custom\nControls_Preset = DualSense ; pad\n");
@@ -439,11 +439,11 @@ int wmain(int argc, wchar_t **argv) {
         put(ini,fm::menu::edited(fm::menu::edited(before,"pad_wheel_vol_up","LB"),"controls_preset","xbox"));
         std::map<std::string,std::string> shown;
         REQUIRE(g_menu.act.load(shown));
-        REQUIRE(shown.at("pad_wheel_next_track")=="Y" && shown.at("pad_wheel_prev_track")=="A" &&
-                shown.at("pad_wheel_vol_up")=="B" && shown.at("pad_wheel_source")=="BACK" &&
+        REQUIRE(shown.at("pad_wheel_next_track")=="START" && shown.at("pad_wheel_prev_track")=="BACK" &&
+                shown.at("pad_wheel_vol_up")=="Y" && shown.at("pad_wheel_source")=="X" &&
                 shown.at("key_pause").empty() && shown.at("pad_pause").empty());
         const auto locked=get(ini);
-        const auto refused=save_option(*fm::menu::field("pad_wheel_vol_up"),"B","LB");
+        const auto refused=save_option(*fm::menu::field("pad_wheel_vol_up"),"Y","LB");
         REQUIRE(refused.find("controls_preset=xbox")!=std::string::npos && get(ini)==locked);
         REQUIRE(!save_option(*fm::menu::field("key_pause"),"","F7").empty() && get(ini)==locked);
         put(ini,before);

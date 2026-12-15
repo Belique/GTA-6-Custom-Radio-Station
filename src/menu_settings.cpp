@@ -295,8 +295,9 @@ const std::vector<std::string> &binding_keys() {
 // Only the assigned actions are listed; every other binding key is unassigned in that preset.
 // Controller presets are for the game's hold D-pad Left wheel: the left thumb holds LEFT, so no
 // other D-pad direction is reachable, and the bumpers change stations on the open wheel. Wheel
-// actions therefore sit under the right thumb: face buttons for songs and volume, View / Create
-// for the source. Never the D-pad, the bumpers or the sticks; triggers stay the fixed seek controls.
+// actions sit under the right thumb: Menu / Options and View / Create for songs, face buttons for
+// volume and source. Never the D-pad, the bumpers, the sticks, or A / Cross (it turns the radio on
+// and off on the open wheel); triggers stay the fixed seek controls.
 // "Anytime" controller shortcuts stay unassigned: with the wheel closed they would fire while
 // driving. Xbox and DualSense share one physical layout; DualSense uses PlayStation names.
 const std::vector<ControlsPreset> &controls_presets() {
@@ -307,11 +308,11 @@ const std::vector<ControlsPreset> &controls_presets() {
         };
         const Assigned assigned[] = {
             {"xbox",
-             {{"pad_wheel_next_track", "Y"}, {"pad_wheel_prev_track", "A"}, {"pad_wheel_vol_up", "B"},
-              {"pad_wheel_vol_down", "X"}, {"pad_wheel_source", "BACK"}}},
+             {{"pad_wheel_next_track", "START"}, {"pad_wheel_prev_track", "BACK"}, {"pad_wheel_vol_up", "Y"},
+              {"pad_wheel_vol_down", "B"}, {"pad_wheel_source", "X"}}},
             {"dualsense",
-             {{"pad_wheel_next_track", "TRIANGLE"}, {"pad_wheel_prev_track", "CROSS"}, {"pad_wheel_vol_up", "CIRCLE"},
-              {"pad_wheel_vol_down", "SQUARE"}, {"pad_wheel_source", "CREATE"}}},
+             {{"pad_wheel_next_track", "OPTIONS"}, {"pad_wheel_prev_track", "CREATE"}, {"pad_wheel_vol_up", "TRIANGLE"},
+              {"pad_wheel_vol_down", "CIRCLE"}, {"pad_wheel_source", "SQUARE"}}},
             {"keyboard",
              {{"key_pause", "PAUSE"}, {"key_next_track", "END"}, {"key_prev_track", "HOME"},
               {"key_vol_up", "="}, {"key_vol_down", "-"}, {"key_scrub_fwd", "O"}, {"key_scrub_back", "U"},

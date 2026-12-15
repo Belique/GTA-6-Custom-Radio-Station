@@ -38,8 +38,8 @@ bool replace_file(const std::filesystem::path &, const std::string &expected, co
 // binding_keys() (an empty value leaves that action unassigned), so the individual key_* / pad_*
 // lines are ignored while it is selected. "custom" (the default) uses those lines instead.
 // The controller presets are built for the game's "hold D-pad Left" radio wheel: the left thumb
-// stays on D-pad Left and the bumpers change stations, so wheel actions use the face buttons and
-// View / Create under the right thumb, never the D-pad, the bumpers or the sticks.
+// stays on D-pad Left, the bumpers change stations and A / Cross turns the radio off, so wheel
+// actions use Menu / View and Y / B / X under the right thumb, never the D-pad, bumpers or sticks.
 struct ControlsPreset {
     std::string name;
     std::vector<std::pair<std::string, std::string>> bindings;

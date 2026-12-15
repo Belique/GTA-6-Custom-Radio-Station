@@ -880,7 +880,7 @@ void RadioEngine::set_shuffle(bool on)
 
 void RadioEngine::next_track()
 {
-    repeat_left_ = repeat_count_.load();   // a new song: its own repeats
+    repeat_ = false;   // another song: the repeat was for the one playing
     if (is_spotify(station_.load())) { spotify_next(); return; }
     if (is_stream(station_.load())) { next_station(); return; }
     track_cmd_ = 0;
@@ -889,7 +889,7 @@ void RadioEngine::next_track()
 
 void RadioEngine::prev_track()
 {
-    repeat_left_ = repeat_count_.load();
+    repeat_ = false;
     if (is_spotify(station_.load())) { spotify_prev(); return; }
     if (is_stream(station_.load())) { prev_station(); return; }
     track_cmd_ = 2;
@@ -1247,6 +1247,7 @@ void RadioEngine::worker()
         if (!src || gen != src_gen || st != src_station) {
             const bool user_change = src && (gen != src_gen || st != src_station);
             if (user_change) { away_s = 0; clock_skip_s = 0; clock_walk = 0; }   // you picked something: no skipping
+            if (user_change && repeat_.exchange(false)) log_("custom-radio: repeat: off (another song or source)");
             if (back_s >= 0) { away_s = 0; clock_skip_s = back_s; clock_walk = 0; }
             src.reset();
             if (user_change) out.flush();
@@ -1544,7 +1545,7 @@ void RadioEngine::worker()
                          count > 0 ? (" (" + std::to_string(repeat_left_.load()) + " more)").c_str() : "");
                 } else {
                     repeat_ = false;
-                    log_("custom-radio: repeat: played it %d more time(s); repeat is off, on to the next song", count);
+                    log_("custom-radio: repeat: played it %d more time(s); on to the next song", count);
                 }
             }
             src.reset();

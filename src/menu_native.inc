@@ -52,14 +52,13 @@ constexpr Placement settings_order[]={
     {"key_scrub_fwd",controls_tab,keyboard_section,"Seek forward"},
     {"key_scrub_back",controls_tab,keyboard_section,"Rewind"},
     {"key_shuffle",controls_tab,keyboard_section,"Toggle shuffle"},
-    {"key_repeat",controls_tab,keyboard_section,"Toggle repeat song"},
+    {"key_repeat",controls_tab,keyboard_section,"Repeat song"},
     {"key_toggle",controls_tab,keyboard_section,"Toggle Custom Radio"},
 
     {"music_boost",advanced_tab,"Audio","Music boost"},
     {"level_mode",advanced_tab,"Audio","Loudness mode"},
     {"level_target",advanced_tab,"Audio","Target loudness"},
     {"now_playing_seconds",advanced_tab,"Playback","Now Playing time (ms)"},
-    {"repeat_count",advanced_tab,"Playback","Repeat times (0 = until off)"},
     {"youtube_cache_mb",advanced_tab,"YouTube","Cache size (MiB)"},
     {"youtube_preload",advanced_tab,"YouTube","Preload"},
     {"youtube_preload_songs",advanced_tab,"YouTube","Preload songs"},
@@ -80,7 +79,7 @@ constexpr Placement settings_order[]={
     {"pad_vol_up",advanced_tab,pad_section,"Volume up","pad_wheel_vol_up"},
     {"pad_vol_down",advanced_tab,pad_section,"Volume down","pad_wheel_vol_down"},
     {"pad_shuffle",advanced_tab,pad_section,"Toggle shuffle"},
-    {"pad_repeat",advanced_tab,pad_section,"Toggle repeat song"},
+    {"pad_repeat",advanced_tab,pad_section,"Repeat song"},
     {"pad_toggle",advanced_tab,pad_section,"Toggle Custom Radio"},
 };
 // The stock meter uses Value for the handle AND its integer readout.

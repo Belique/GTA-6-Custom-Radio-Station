@@ -54,7 +54,10 @@ static std::vector<std::string> split(const std::string &s) {
 }
 static bool numeric(const Field &f) { return f.kind == "int" || f.kind == "float"; }
 static bool cache_size(const Field &f) { return f.key=="youtube_cache_mb"; }
-static bool inline_number(const Field &f) { return numeric(f) && !cache_size(f) && f.high>f.low; }
+// The preload size is bounded by the cache, not by its catalog range: use the editor.
+static bool inline_number(const Field &f) {
+    return numeric(f) && !cache_size(f) && f.key!="youtube_preload_mb" && f.high>f.low;
+}
 static constexpr const char *cache_values[]{"0","1024","2048","4096","8192","16384"};
 static constexpr const char *cache_labels[]{"Off","1 GiB","2 GiB","4 GiB","8 GiB","16 GiB","Custom..."};
 static int cache_preset(const std::string &value) {
@@ -72,7 +75,8 @@ static std::string number(double n);
 static std::string effective_number(const Field &f,const std::string &value) {
     if (f.key!="music_boost" && f.key!="spotify_boost" &&
         f.key!="scrub_step_seconds" && f.key!="volume_step" &&
-        f.key!="level_target" && f.key!="now_playing_seconds") return value;
+        f.key!="level_target" && f.key!="now_playing_seconds" &&
+        f.key!="pause_hold_seconds" && f.key!="source_hold_seconds") return value;
     char *end=nullptr;
     const double n=std::strtod(value.c_str(),&end);
     if (end==value.c_str() || *end) return value;
@@ -81,6 +85,10 @@ static std::string effective_number(const Field &f,const std::string &value) {
     return value;
 }
 static bool shortcut(const Field &f) { return f.kind == "key" || f.kind == "pad"; }
+static std::string restart_notice(const Field &f) {
+    if (f.key == "controls_preset") return "Saved. Restart the game to use the new controls.";
+    return "Saved. Takes effect after restart.";
+}
 static std::string number(double n) {
     std::ostringstream out;
     out << std::fixed << std::setprecision(6) << n;
@@ -98,9 +106,10 @@ static std::string unit(const Field &f) {
         return " dB";
     if (k == "outside_range" || k == "radio_range")
         return " m";
-    if (k == "scrub_step_seconds" || k == "vol_bar_seconds" || k == "now_playing_seconds")
+    if (k == "scrub_step_seconds" || k == "vol_bar_seconds" || k == "now_playing_seconds" ||
+        k == "pause_hold_seconds" || k == "source_hold_seconds")
         return " s";
-    if (k == "youtube_cache_mb")
+    if (k == "youtube_cache_mb" || k == "youtube_preload_mb")
         return " MiB";
     if (k == "level_target")
         return " LUFS";
@@ -146,7 +155,8 @@ void Menu::write_inline(const Field &f,const std::string &v) {
         switches[&f]={now,from}; // Reversing a moving switch starts at its visible position.
     }
     data[f.key]=v;
-    if (f.restart) message="Saved. Takes effect after restart.";
+    reload_after(f);
+    if (f.restart) message=restart_notice(f);
 }
 void Menu::flush_slider(unsigned long long now) {
     if (!pending_slider || (now && now<slider_due)) return;
@@ -165,6 +175,10 @@ static double step(const Field &f) {
     const auto &k = f.key;
     if (k == "youtube_cache_mb")
         return 256;
+    if (k == "youtube_preload_mb")
+        return 50;
+    if (k == "youtube_preload_songs")
+        return 5;
     if (k == "volume" || k == "game_radio_volume" || k == "world_share" || k == "song_max_chars" ||
         k == "outside_range" || k == "radio_range")
         return 5;
@@ -220,6 +234,12 @@ static std::string choice_name(std::string s) {
     return s;
 }
 static std::string named_choice(const Field &f, const std::string &s) {
+    if (f.key == "controls_preset") {
+        const auto v = upper(s);
+        if (v == "AUTO") return "Automatic";
+        if (v == "XBOX") return "Xbox";
+        if (v == "DUALSENSE") return "DualSense";
+    }
     if (f.key == "now_playing") {
         if (s == "0") return "Off";
         if (s == "1") return "On radio changes";
@@ -264,7 +284,24 @@ bool Menu::show_field(const Field &f, Tier tier) const {
     if (f.key == "pad_wheel_vol_up" || f.key == "pad_wheel_vol_down" || f.key == "volume_step")
         return get("wheel_volume") == "1";
     if (f.key == "key_toggle" || f.key == "pad_toggle") return upper(get("mode")) != "RADIO_OFF";
+    if (f.key.starts_with("youtube_preload")) {
+        if (std::atoi(get("youtube_cache_mb").c_str()) <= 0) return false;
+        if (f.key == "youtube_preload_songs") return upper(get("youtube_preload")) == "SONGS";
+        if (f.key == "youtube_preload_mb") return upper(get("youtube_preload")) == "SIZE";
+    }
+    // A controls preset owns every shortcut; the rows show its bindings until Custom is chosen.
+    if (shortcut(f) && preset_active() && preset_binding(f.key)) return false;
     return true;
+}
+bool Menu::preset_active() const {
+    return controls_preset(setting(*field("controls_preset"))) != nullptr;
+}
+void Menu::reload_after(const Field &f) {
+    // Choosing a preset replaces every binding the rows show; reread them all. A smaller
+    // cache can lower the preload size with it.
+    if ((f.key != "controls_preset" && f.key != "youtube_cache_mb") || !act.load) return;
+    std::map<std::string, std::string> fresh;
+    if (act.load(fresh)) data = std::move(fresh);
 }
 std::string Menu::display(const Field &f,const std::string &value) const {
     if (f.kind=="pad" && !value.empty() && act.pad_label) {
@@ -712,7 +749,8 @@ void Menu::save() {
             return;
         }
         data[spec->key] = draft;
-        message = spec->restart ? "Saved. Takes effect after restart." : "Saved.";
+        reload_after(*spec);
+        message = spec->restart ? restart_notice(*spec) : "Saved.";
     } else
         message = "No changes.";
     specific_genre = false;

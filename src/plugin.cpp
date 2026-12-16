@@ -2155,6 +2155,9 @@ void pause_menu_frame()
         said = true;
         logf("native radio: no script ticks while paused (VISE 0.6); the settings page runs from the overlay's frames");
     }
+    // The controller is read on the script tick too: without this its last state (often the button that
+    // paused the game) stays held, and the name editor waits for it to be let go forever.
+    poll_pad();
     service_pause_menu(true, game_focused());
 }
 

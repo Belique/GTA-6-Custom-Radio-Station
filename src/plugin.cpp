@@ -41,6 +41,7 @@
 #include "plex.hpp"
 #include "spotify.hpp"
 #include "level.hpp"
+#include "lyrics.hpp"
 #include "wheel_hold.hpp"
 
 #include <vise_game.hpp>
@@ -155,6 +156,19 @@ struct Config {
     float bar_x = 0.4350f, bar_y = 0.2850f, bar_w = 0.1220f, bar_h = 0.0055f, bar_text = 0.0250f;
     float speaker_bar_x = 0.4350f, speaker_bar_y = 0.2800f;   // the bar under a speaker's menu
     uint32_t bar_color = 0xFD8AB4FF;                  // RRGGBBAA
+    bool lyrics = true;                               // current line at the bottom of the screen (LRCLIB)
+    float lyrics_x = 0.50f, lyrics_y = 0.94f, lyrics_size = 0.021f;
+    uint32_t lyrics_color = 0xFFD9A0FF, lyrics_bg = 0x00000000;   // RRGGBBAA
+    bool lyrics_shadow = true;
+    bool lyrics_italic = true;
+    int  lyrics_weight = 400;                         // GDI weight (100 thin .. 900 heavy)
+    bool lyrics_track = false;                        // "Title|Artist: " before the lyric line
+    bool lyrics_note = true;                          // the music note before the lyric line
+    int  lyrics_title_chars = 20;                     // longest title in that prefix (0 = no limit)
+    int  lyrics_artist_chars = 16;                    // longest artist in that prefix (0 = no limit)
+    int  lyrics_max_chars = 90;
+    int  lyrics_offset_ms = 0;                        // positive delays the lyrics
+    std::string lyrics_font;                          // font face; empty = Segoe UI / Microsoft YaHei UI
     bool wheel_volume = true;                         // Y/B on the open radio wheel = volume
     bool show_controls = true;                        // controls box in the bottom-left while the wheel is open
     int button_names = 0;                             // 0 = from the controller in use, 1 = PlayStation, 2 = Xbox
@@ -363,6 +377,30 @@ const char kDefaultIni[] =
     "bar_text=0.0250\n"
     "; RRGGBB or RRGGBBAA\n"
     "bar_color=FD8AB4\n"
+    ";\n"
+    "; lyrics: the current synced line at the bottom of the screen (needs internet; lyrics from lrclib.net).\n"
+    "; x = 0.5 centres the line; y and size are fractions of the window height. color / bg: RRGGBB or\n"
+    "; RRGGBBAA (bg alpha 00 = no background). italic / weight: slanted text and its thickness (100-900).\n"
+    "; font: a font face name; empty uses Segoe UI for Latin text and Microsoft YaHei UI for other scripts.\n"
+    "; note: the music note before the line. track: show 'Title|Artist: ' before it (limits in characters).\n"
+    "; offset_ms: positive shows the lyrics later. max_chars: cut longer lines (0 = no limit).\n"
+    "; Remove the ; before an option below to change it (restart the game after editing).\n"
+    "lyrics=1\n"
+    ";lyrics_note=1\n"
+    ";lyrics_track=0\n"
+    ";lyrics_title_chars=20\n"
+    ";lyrics_artist_chars=16\n"
+    ";lyrics_x=0.50\n"
+    ";lyrics_y=0.94\n"
+    ";lyrics_size=0.021\n"
+    ";lyrics_color=FFD9A0\n"
+    ";lyrics_bg=00000000\n"
+    ";lyrics_shadow=1\n"
+    ";lyrics_italic=1\n"
+    ";lyrics_weight=400\n"
+    ";lyrics_max_chars=90\n"
+    ";lyrics_offset_ms=0\n"
+    ";lyrics_font=\n"
     ";\n"
     "; volume on the radio wheel: while the wheel is open, the configured buttons change the volume of the\n"
     "; station playing (Custom's own volume, or the game radio's). A vertical bar under the song\n"
@@ -758,6 +796,28 @@ Config parse_config(const std::string& text)
             if (h.size() <= 6) col = (col << 8) | 0xFF;
             c.bar_color = col;
         }
+        else if (k == "LYRICS") c.lyrics = atoi(v.c_str()) != 0;
+        else if (k == "LYRICS_NOTE") c.lyrics_note = atoi(v.c_str()) != 0;
+        else if (k == "LYRICS_TRACK") c.lyrics_track = atoi(v.c_str()) != 0;
+        else if (k == "LYRICS_TITLE_CHARS") c.lyrics_title_chars = std::clamp(atoi(v.c_str()), 0, 200);
+        else if (k == "LYRICS_ARTIST_CHARS") c.lyrics_artist_chars = std::clamp(atoi(v.c_str()), 0, 200);
+        else if (k == "LYRICS_X") c.lyrics_x = (float)atof(v.c_str());
+        else if (k == "LYRICS_Y") c.lyrics_y = (float)atof(v.c_str());
+        else if (k == "LYRICS_SIZE") c.lyrics_size = (float)atof(v.c_str());
+        else if (k == "LYRICS_COLOR" || k == "LYRICS_BG") {
+            std::string h = v;
+            if (!h.empty() && h[0] == '#') h.erase(0, 1);
+            uint32_t col = (uint32_t)strtoul(h.c_str(), nullptr, 16);
+            if (h.size() <= 6) col = (col << 8) | 0xFF;
+            if (k == "LYRICS_COLOR") c.lyrics_color = col;
+            else c.lyrics_bg = col;
+        }
+        else if (k == "LYRICS_SHADOW") c.lyrics_shadow = atoi(v.c_str()) != 0;
+        else if (k == "LYRICS_ITALIC") c.lyrics_italic = atoi(v.c_str()) != 0;
+        else if (k == "LYRICS_WEIGHT") c.lyrics_weight = std::clamp(atoi(v.c_str()), 100, 900);
+        else if (k == "LYRICS_MAX_CHARS") c.lyrics_max_chars = std::clamp(atoi(v.c_str()), 0, 200);
+        else if (k == "LYRICS_OFFSET_MS") c.lyrics_offset_ms = std::clamp(atoi(v.c_str()), -10000, 10000);
+        else if (k == "LYRICS_FONT") c.lyrics_font = trim(v);
     });
     // A preset replaces every binding, including ones the file leaves out or spells twice.
     if (preset) {
@@ -797,6 +857,21 @@ std::string narrow(const std::wstring& w)
     std::string s(n, '\0');
     WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), s.data(), n, nullptr, nullptr);
     return s;
+}
+
+// Cut UTF-8 text to at most max_chars code points, adding an ellipsis when something was cut.
+std::string utf8_cut(const std::string& s, int max_chars)
+{
+    if (max_chars <= 0) return s;
+    int n = 0;
+    size_t i = 0;
+    while (i < s.size() && n < max_chars) {
+        const unsigned char c = (unsigned char)s[i];
+        i += c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
+        ++n;
+    }
+    if (i >= s.size()) return s;
+    return s.substr(0, i) + "\xE2\x80\xA6";
 }
 
 const char kDefaultYoutube[] =
@@ -1523,6 +1598,7 @@ static uint64_t seek_sample(const WheelSession& session,bool car,bool menu_open,
 }
 WheelSeek wheel_seek;
 fm::RadioEngine g_engine;
+fm::Lyrics g_lyrics;
 // Repeat the song playing now (or stop repeating it): repeat_count more times, 0 = until stopped.
 void toggle_repeat()
 {
@@ -2763,6 +2839,40 @@ void VISE_CALL on_tick(void*, double dt)
         const uint32_t c = g_cfg.bar_color;
         o.fill[0] = (uint8_t)(c >> 24); o.fill[1] = (uint8_t)(c >> 16);
         o.fill[2] = (uint8_t)(c >> 8);  o.fill[3] = (uint8_t)c;
+        // Lyrics: the current synced line for the song playing on Custom (any of its sources).
+        if (g_cfg.lyrics) {
+            const std::string lt = np.title.empty() ? np.text : np.title;
+            const std::string la = np.title.empty() ? std::string() : np.artist;
+            std::string line;
+            if (g_custom_live && !lt.empty()) {
+                const double pos = np.pos_s - (double)g_cfg.lyrics_offset_ms / 1000.0;
+                line = utf8_cut(g_lyrics.tick(lt, la, np.len_s, pos), g_cfg.lyrics_max_chars);
+                if (!line.empty() && g_cfg.lyrics_track) {
+                    const std::string tt = utf8_cut(lt, g_cfg.lyrics_title_chars);
+                    const std::string aa = utf8_cut(la, g_cfg.lyrics_artist_chars);
+                    std::string prefix;
+                    if (!tt.empty() && !aa.empty()) prefix = tt + "|" + aa + ": ";
+                    else if (!tt.empty()) prefix = tt + ": ";
+                    else if (!aa.empty()) prefix = aa + ": ";
+                    line = prefix + line;
+                }
+            }
+            o.lyric_show = g_custom_live && !line.empty();
+            o.lyric_text = line;
+            o.lyric_x = g_cfg.lyrics_x;
+            o.lyric_y = g_cfg.lyrics_y;
+            o.lyric_size = g_cfg.lyrics_size;
+            o.lyric_shadow = g_cfg.lyrics_shadow;
+            o.lyric_italic = g_cfg.lyrics_italic;
+            o.lyric_weight = g_cfg.lyrics_weight;
+            o.lyric_note = g_cfg.lyrics_note;
+            o.lyric_font = g_cfg.lyrics_font;
+            const uint32_t lc = g_cfg.lyrics_color, lb = g_cfg.lyrics_bg;
+            o.lyric_color[0] = (uint8_t)(lc >> 24); o.lyric_color[1] = (uint8_t)(lc >> 16);
+            o.lyric_color[2] = (uint8_t)(lc >> 8);  o.lyric_color[3] = (uint8_t)lc;
+            o.lyric_bg[0] = (uint8_t)(lb >> 24); o.lyric_bg[1] = (uint8_t)(lb >> 16);
+            o.lyric_bg[2] = (uint8_t)(lb >> 8);  o.lyric_bg[3] = (uint8_t)lb;
+        }
         fm::overlay_update(o);
     }
     // Game sound: song lengths for game_audio.cpp, and play whenever the game decodes Custom near you.
@@ -3073,6 +3183,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     std::vector<std::string> yt_urls;
     std::vector<int> yt_station;
     g_data_dir = dir;
+    g_lyrics.start(&logf, dir);
     g_yt_txt_time = file_time(dir + L"\\youtube.txt");
     const auto startup_source_limit = library_slot_limit();
     for (auto& s : load_youtube(dir + L"\\youtube.txt")) {
@@ -3250,6 +3361,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         g_muted_veh = {};
     }
     fm::overlay_stop();
+    g_lyrics.stop();
     fm::yt_stop();
     fm::plex_stop();
     fm::custom_logo_stop();

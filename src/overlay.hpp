@@ -147,6 +147,17 @@ struct OverlayState {
     int game_w = 0, game_h = 0;   // the game's output size (VISE's overlay draws in it); 0 = use the window
     std::string controls_title;
     std::vector<ControlHint> controls;
+    // Lyrics: the current line, one line, bottom-centre by default (fractions of the window).
+    bool   lyric_show = false;
+    std::string lyric_text;
+    bool   lyric_note = true;      // music note before the line
+    float  lyric_x = 0.5f, lyric_y = 0.94f, lyric_size = 0.021f;
+    uint8_t lyric_color[4] = {255, 217, 160, 255};
+    uint8_t lyric_bg[4] = {0, 0, 0, 0};
+    bool   lyric_shadow = true;
+    bool   lyric_italic = true;
+    int    lyric_weight = 400;
+    std::string lyric_font;       // empty = Segoe UI (Latin) / Microsoft YaHei UI (other scripts)
 };
 
 // The game's main window (null if not found).

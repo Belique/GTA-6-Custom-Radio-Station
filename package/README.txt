@@ -151,6 +151,30 @@ Custom downloads songs from your server as you play and fetches the next one
 ahead. Plex has a separate cache in cache\plex. Set its size in plex.txt with
 cache_mb (default 2048 MiB).
 
+LYRICS
+------
+
+Turn on Appearance > Show lyrics in Custom Radio Settings. The current synced
+line of the song playing on Custom shows at the bottom of the screen (one line),
+for every source Custom plays. Lyrics come from LRCLIB (https://lrclib.net) and
+are cached in the lyrics folder beside radio.ini: the first play of a song needs
+internet, and a song, ad or stream without synced lyrics shows nothing. The line
+is drawn in its own click-through window, so it stays out of the game's own
+recordings and screenshots.
+
+More options are in radio.ini (restart after editing):
+
+lyrics_x, lyrics_y       horizontal position and top edge, fractions of the window (0.5 = centre)
+lyrics_size              text height, fraction of the window height
+lyrics_color, lyrics_bg  RRGGBB or RRGGBBAA; an alpha of 00 in lyrics_bg draws no bar
+lyrics_shadow            1 = drop shadow
+lyrics_italic, lyrics_weight  slant and thickness (100-900)
+lyrics_note              show the music note before the line
+lyrics_track             show "Title|Artist: " before the line; cut with lyrics_title_chars and lyrics_artist_chars
+lyrics_font              font face name; empty uses Segoe UI for Latin text and Microsoft YaHei UI for other scripts
+lyrics_offset_ms         negative shows the lyrics sooner, positive later
+lyrics_max_chars         cut longer lines (0 = no limit)
+
 CONTROLS
 --------
 

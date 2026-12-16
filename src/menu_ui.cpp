@@ -306,6 +306,14 @@ bool Menu::show_field(const Field &f, Tier tier) const {
 bool Menu::preset_active() const {
     return controls_preset(setting(*field("controls_preset"))) != nullptr;
 }
+int Menu::binding_names() const {
+    const auto *p = controls_preset(setting(*field("controls_preset")));
+    return !p ? -1 : p->name == "xbox" ? 1 : p->name == "dualsense" ? 0 : -1;
+}
+bool Menu::binding_xbox() const {
+    const int names = binding_names();
+    return names >= 0 ? names == 1 : act.xbox_prompts && act.xbox_prompts();
+}
 void Menu::reload_after(const Field &f) {
     // Choosing a preset replaces every binding the rows show; reread them all. A smaller
     // cache can lower the preload size with it.
@@ -315,7 +323,7 @@ void Menu::reload_after(const Field &f) {
 }
 std::string Menu::display(const Field &f,const std::string &value) const {
     if (f.kind=="pad" && !value.empty() && act.pad_label) {
-        auto name=act.pad_label(value);
+        auto name=act.pad_label(value,binding_names());
         if (!name.empty()) return name;
     }
     return shown(f,value);

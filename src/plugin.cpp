@@ -1757,7 +1757,7 @@ bool xbox_names()
     return g_pad_prompts.xbox;
 }
 
-std::string pad_name(WORD w)
+std::string pad_name(WORD w, bool xb)
 {
     struct Name { WORD bit; const char* ps; const char* xb; };
     static const Name kNames[] = {
@@ -1769,12 +1769,13 @@ std::string pad_name(WORD w)
         {XINPUT_GAMEPAD_A, "Cross", "A"}, {XINPUT_GAMEPAD_B, "Circle", "B"},
         {XINPUT_GAMEPAD_X, "Square", "X"}, {XINPUT_GAMEPAD_Y, "Triangle", "Y"},
     };
-    const bool xb = xbox_names();
     std::string out;
     for (auto& n : kNames)
         if (w & n.bit) out += (out.empty() ? "" : " + ") + std::string(xb ? n.xb : n.ps);
     return out;
 }
+// Names for the controller in use (or the Controller icons setting).
+std::string pad_name(WORD w) { return pad_name(w, xbox_names()); }
 
 // Use the actual active bindings; the renderer chooses the corresponding glyphs.
 std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = false, int sources = g_engine.visible_count())

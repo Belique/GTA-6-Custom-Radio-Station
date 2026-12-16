@@ -40,7 +40,9 @@ static int check_native_radio(){
     a.link_status=[](auto){return "Failed";};
     a.retry=[&](auto){++retries;return "Retrying";};
     a.paste=[](){return "paste";};
-    a.pad_label=[](const std::string& key){return pad_name(parse_pad(key));};
+    a.pad_label=[](const std::string& key,int xbox){
+        return xbox<0?pad_name(parse_pad(key)):pad_name(parse_pad(key),xbox==1);
+    };
     data["custom_logo"]="private.png";
     data["pad_wheel_vol_up"]="Y";data["pad_wheel_vol_down"]="X";data["pad_wheel_source"]="START";
     REQUIRE(integrated_radio_off("radio.custom = Off\r\n"));
@@ -305,9 +307,17 @@ static int check_native_radio(){
     REQUIRE(!row("pad_wheel_next_track").enabled && !row("key_pause").enabled && !row("pad_wheel_pause").enabled);
     REQUIRE(row("pad_wheel_next_track").help.find("Set Controls preset to Custom")!=std::string::npos);
     REQUIRE(row("source_hold_seconds").enabled && row("pause_hold_seconds").enabled);
+    // The Xbox preset's rows use Xbox names, whatever controller is in use; DualSense uses PlayStation names.
+    {
+        const auto vol=row("pad_wheel_vol_up").label;
+        REQUIRE(vol.find(": Y")!=std::string::npos && vol.find("Triangle")==std::string::npos);
+    }
     REQUIRE(!change("pad_wheel_next_track"));
     REQUIRE(command(8,"controls_preset") && data["controls_preset"]=="custom" && row("pad_wheel_next_track").enabled);
     REQUIRE(data["pad_wheel_next_track"]=="RIGHT");
+    REQUIRE(change("controls_preset",3) && data["controls_preset"]=="dualsense");
+    REQUIRE(row("pad_wheel_vol_up").label.find(": Triangle")!=std::string::npos);
+    REQUIRE(command(8,"controls_preset") && data["controls_preset"]=="custom");
     REQUIRE(change("controls_preset",1) && row("controls_preset").label=="Controls preset: Automatic");
     REQUIRE(command(8,"controls_preset") && data["controls_preset"]=="custom");
     for(auto id:{"pad_wheel_hold_next_source","pad_wheel_hold_prev_source","pad_wheel_pause","pad_wheel_hold_repeat",

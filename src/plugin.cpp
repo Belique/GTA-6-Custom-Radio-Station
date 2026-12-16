@@ -126,6 +126,7 @@ struct Config {
     bool wheel_mode = true;          // mode=wheel: Custom station on the radio wheel
     std::string station_name = "Custom";
     bool silence_clone = true;
+    bool long_show = true;           // game_sound: Custom's hidden track is The Vault's 83-minute show, so it rarely changes
     bool custom_text = true;
     int  station_icon = -1;
     std::string custom_logo = "logo.png";   // picture in the data folder; shown as Custom's logo if it exists
@@ -716,6 +717,7 @@ Config parse_config(const std::string& text)
         else if (k == "STATION_NAME") c.station_name = v;
         else if (k == "CUSTOM_TEXT") c.custom_text = atoi(v.c_str()) != 0;
         else if (k == "SILENCE_CLONE") c.silence_clone = atoi(v.c_str()) != 0;
+        else if (k == "LONG_SHOW") c.long_show = atoi(v.c_str()) != 0;
         else if (k == "STATION_ICON") c.station_icon = atoi(v.c_str());
         else if (k == "CUSTOM_LOGO") c.custom_logo = v;
         else if (k == "MUTE_GAME_RADIO") c.mute_game_radio = atoi(v.c_str()) != 0;
@@ -1162,6 +1164,9 @@ WORD g_pad_now = 0;
 BYTE g_lt = 0, g_rt = 0;
 bool g_custom_live = false;            // in a vehicle, radio on, Custom tuned (last tick)
 bool g_game_sound = false;             // Custom goes through the game's own sound engine
+// Long show (long_show): The Vault, a hidden station with a single 83-minute show. No station on the wheel
+// plays it (with Worldwide FM's show, tuning to Worldwide FM gave it your music too).
+constexpr uint32_t kLongShowStation = 0x914C61B6u;
 double g_music_only_timer = 0.0;       // seconds until Custom is set to songs only again
 int g_game_sound_tries = 0;            // game-sound hookup retries left
 double g_game_sound_retry = 1.0;
@@ -2348,6 +2353,8 @@ void VISE_CALL on_tick(void*, double dt)
         if (g_game_sound) { g_game_sound_tries = 0; logf("game-sound: hooked on a later try"); }
         else if (g_game_sound_tries == 0) logf("game-sound: gave up; Custom uses the plugin's own player");
         fm::wheel_set_silence(g_cfg.silence_clone && !g_game_sound);
+        fm::wheel_set_carrier(g_game_sound && g_cfg.long_show ? kLongShowStation : 0);
+        if (g_game_sound && g_cfg.long_show) fm::game_audio_set_long_show(kLongShowStation);
         fm::wheel_set_world_genre(g_game_sound ? g_cfg.world_genre.c_str() : "none");
         fm::world_mix_set_shares(g_cfg.car_share, g_cfg.place_share);
         fm::world_mix_set_policy(&logf, g_game_sound ? g_cfg.world_genre.c_str() : "none", g_cfg.world_share,
@@ -2913,6 +2920,7 @@ void VISE_CALL on_tick(void*, double dt)
         const size_t n = std::min<size_t>(fm::game_audio_station_count(), 32);
         for (size_t i = 0; i < n; ++i) lens[i] = inv.call<float>(N::AUDIO::_GET_CURRENT_TRACK_DURATION, fm::game_audio_station_hash(i));
         fm::game_audio_set_lengths(inv.call<float>(N::AUDIO::_GET_CURRENT_TRACK_DURATION, fm::kCustomHash), lens, n);
+        fm::game_audio_set_custom_left(inv.call<float>(N::AUDIO::_GET_CURRENT_TRACK_TIME_REMAINING, fm::kCustomHash));
         g_engine.set_game_feed(true);
         // Custom: songs only, no DJ or ads (the copied station has its own). Repeated in case the game resets it.
         if ((g_music_only_timer -= dt) <= 0.0) {
@@ -3171,6 +3179,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_game_sound = g_cfg.wheel_mode && g_cfg.game_sound && fm::game_audio_install(&logf, dir + L"\\custom-index.lsix");
     g_game_sound_tries = (g_cfg.wheel_mode && g_cfg.game_sound && !g_game_sound) ? 30 : 0;   // retried once a second
     fm::wheel_set_silence(g_cfg.silence_clone && !g_game_sound);
+    fm::wheel_set_carrier(g_game_sound && g_cfg.long_show ? kLongShowStation : 0);
+    if (g_game_sound && g_cfg.long_show) fm::game_audio_set_long_show(kLongShowStation);
     fm::wheel_set_world_genre(g_game_sound ? g_cfg.world_genre.c_str() : "none");
     fm::world_mix_set_shares(g_cfg.car_share, g_cfg.place_share);
     fm::world_mix_set_policy(&logf, g_game_sound ? g_cfg.world_genre.c_str() : "none", g_cfg.world_share,

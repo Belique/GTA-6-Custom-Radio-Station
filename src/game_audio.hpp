@@ -31,6 +31,10 @@ size_t game_audio_station_count();
 uint32_t game_audio_station_hash(size_t i);
 // Song lengths in seconds (0 = none), from AUDIO::_GET_CURRENT_TRACK_DURATION, every game tick.
 void game_audio_set_lengths(float custom, const float* stations, size_t n);
+// Time left in Custom's hidden song (AUDIO::_GET_CURRENT_TRACK_TIME_REMAINING), every game tick.
+void game_audio_set_custom_left(float seconds);
+// Long show: the station whose show is Custom's hidden track (0 = none), so the show starting again is held too.
+void game_audio_set_long_show(uint32_t station_hash);
 
 // Your music, from the radio engine's worker: interleaved stereo at `rate`, already at its volume.
 void game_feed_push(const int16_t* stereo, size_t frames, unsigned rate, float gain);

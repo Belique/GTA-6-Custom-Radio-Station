@@ -534,8 +534,9 @@ KNOWN LIMITATIONS
 -----------------
 
 - The radio indexes target GTA VI 1.0.2.1. Other game revisions may not work.
-- Linux and Proton support is incomplete. Spotify, YouTube and switching apps can
-  behave differently.
+- Linux and Proton support is incomplete. Spotify needs a small program running next
+  to the game: see plugins\gta6-custom-radio\linux-bridge\README.txt. YouTube and
+  switching apps can behave differently.
 - Some players report brief cuts or crackling. We're investigating.
 - You may hear a moment of the original song before Custom takes over. Nearby Back
   Country radios can lose DJ lines or swap audio with Custom when both play the

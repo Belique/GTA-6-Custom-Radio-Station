@@ -101,6 +101,7 @@ struct Source {
     std::string level_key;      // for evening out loudness (level.hpp); empty = not leveled (streams)
     TrackTags tags;             // a file's tags (ReplayGain values)
     bool has_tags = false;
+    std::wstring file;          // the file this source decodes (empty for streams)
 };
 
 struct Mp3File : Source {
@@ -362,6 +363,7 @@ std::unique_ptr<Source> open_file(const std::wstring& path)
     s->artist = tags.title.empty() ? std::string() : tags.artist;
     s->title_changed = true;
     s->level_key = level_key_file(path);
+    s->file = path;
     s->tags = tags;
     s->has_tags = true;
     return s;
@@ -939,14 +941,17 @@ std::wstring RadioEngine::station_name(int i) const
     return (i >= 0 && i < count()) ? stations_[i].name : L"";
 }
 
-void RadioEngine::publish_title(const std::string& text, const std::string& song, const std::string& artist)
+void RadioEngine::publish_title(const std::string& text, const std::string& song, const std::string& artist,
+                                const std::wstring& file, std::shared_ptr<const std::vector<uint8_t>> art)
 {
     std::lock_guard<std::mutex> lk(title_mx_);
-    if (text == np_.text && song == np_.title && artist == np_.artist) return;
+    if (text == np_.text && song == np_.title && artist == np_.artist && file == np_.file && art == np_.art) return;
     // Streams only send one line ("Artist - Title" usually): it becomes the title.
     np_.text = text;
     np_.title = song.empty() ? text : song;
     np_.artist = artist;
+    np_.file = file;
+    np_.art = std::move(art);
     title_seq_++;
 }
 
@@ -1120,7 +1125,7 @@ void RadioEngine::worker()
                 } else {
                     const std::string text = sp.artist.empty() ? sp.title : sp.artist + " - " + sp.title;
                     log_("custom-radio: [%s] %s", app, text.c_str());
-                    publish_title(text, sp.title, sp.artist);
+                    publish_title(text, sp.title, sp.artist, {}, sp.art);
                 }
             }
             np_rate_ = 1000;
@@ -1386,7 +1391,7 @@ void RadioEngine::worker()
             }
             log_("custom-radio: [%s] %s", narrow(s.name).c_str(), src->title.c_str());
             src->title_changed = false;
-            publish_title(src->title, src->song, src->artist);
+            publish_title(src->title, src->song, src->artist, src->file);
             // Through the game the PC's sound device isn't needed: a device that can't open doesn't stop Custom.
             if (!out.matches(2, src->rate) && !out.open(2, src->rate) && !game_feed_.load()) {
                 log_("custom-radio: could not open audio output (%u Hz, %u ch)", src->rate, src->channels);
@@ -1509,7 +1514,7 @@ void RadioEngine::worker()
         if (src->title_changed) {
             src->title_changed = false;
             log_("custom-radio: [%s] %s", narrow(stations_[src_station].name).c_str(), src->title.c_str());
-            publish_title(src->title, src->song, src->artist);
+            publish_title(src->title, src->song, src->artist, src->file);
         }
         if (got > 0) {
             if (through_game) {

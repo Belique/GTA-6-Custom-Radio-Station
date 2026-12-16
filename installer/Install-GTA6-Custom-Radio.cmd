@@ -336,9 +336,9 @@ function Select-ViseMode($state, [switch]$SkipVise) {
     if (!$state.Complete) {
         Write-Warn 'No complete VISE install detected. Without a compatible loader the radio will not load.'
     } elseif (!$state.Version) {
-        Write-Warn 'VISE version unknown. It may not work with this build. Tested with VISE 0.4.0 and 0.5.0.'
-    } elseif ($state.Version -notin '0.4.0','0.5.0') {
-        Write-Warn "VISE $($state.Version) may not work with this build. Tested with VISE 0.4.0 and 0.5.0."
+        Write-Warn 'VISE version unknown. It may not work with this build. Tested with VISE 0.4.0, 0.5.0, 0.5.2 and 0.6.2.'
+    } elseif ($state.Version -notin '0.4.0','0.5.0','0.5.2','0.6.2') {
+        Write-Warn "VISE $($state.Version) may not work with this build. Tested with VISE 0.4.0, 0.5.0, 0.5.2 and 0.6.2."
     } else {
         Write-Info "Detected VISE $($state.Version)."
     }

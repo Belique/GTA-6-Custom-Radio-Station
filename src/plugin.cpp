@@ -60,6 +60,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -2129,10 +2130,39 @@ int g_game_w = 0, g_game_h = 0;   // the game's output size (0 = unknown)
 #include "menu_spotify_live.inc"
 #include "menu_integration.inc"
 
+// The Custom Radio Settings page is served on the script tick. VISE 0.6 runs script ticks only while the
+// game's gameplay scripts run, so none come while the pause menu is open: changes queued up unseen and
+// were thrown away as stale when the game resumed (issues #70 and #64). When ticks have stopped, the
+// overlay's frame (still drawn while paused) serves the page instead.
+std::atomic<unsigned long long> g_last_tick_ms{0};
+std::recursive_mutex g_pause_menu_mu;
+bool service_pause_menu(bool paused, bool focused)
+{
+    std::lock_guard<std::recursive_mutex> lk(g_pause_menu_mu);
+    const bool native = fm::pause_row::service(native_panel, g_menu.act, paused, focused);
+    native_editor.tick(native && focused && fm::pause_row::active());
+    return native;
+}
+void pause_menu_frame()
+{
+    if (!g_engine_started) return;
+    const unsigned long long last = g_last_tick_ms.load();
+    if (!last || GetTickCount64() - last < 150) return;   // the script tick is running: it serves the page
+    std::unique_lock<std::recursive_mutex> lk(g_pause_menu_mu, std::try_to_lock);
+    if (!lk.owns_lock()) return;
+    static bool said = false;
+    if (!said) {
+        said = true;
+        logf("native radio: no script ticks while paused (VISE 0.6); the settings page runs from the overlay's frames");
+    }
+    service_pause_menu(true, game_focused());
+}
+
 void VISE_CALL on_tick(void*, double dt)
 {
     flush_log_to_host();
     if (!g_engine_started) return;
+    g_last_tick_ms = GetTickCount64();
     g_engine.heartbeat();
 
     const vise::game::NativeInvoker inv(g_host);
@@ -2190,8 +2220,7 @@ void VISE_CALL on_tick(void*, double dt)
     // Only the pause sidebar can enter Custom Radio Settings. The game
     // owns pause and navigation outside drafts. Sample editor input only while active.
     volume_saves.flush(GetTickCount64());
-    const bool native = fm::pause_row::service(native_panel,g_menu.act,g_game_paused,focused);
-    native_editor.tick(native && focused && fm::pause_row::active());
+    const bool native = service_pause_menu(g_game_paused, focused);
     // Still sample edges while paused so closing Settings cannot replay them.
     static PlaybackGate playback_gate;
     const bool input=playback_gate.sample(playback_input_allowed(focused,g_game_paused,native),g_pad_now);
@@ -3332,6 +3361,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     }
 
     fm::overlay_bind_vise_hud(api.get());   // VISE 0.5+: the HUD draws in VISE's overlay, not in windows
+    fm::overlay_set_frame_hook(&pause_menu_frame);   // the settings page while no script ticks come (#70)
     if (api.register_tick(&on_tick, nullptr, &g_tick) == VISE_OK) {
         g_tick_registered = true;
         // The wheel-open prompt is also an input signal when station text is borrowed.
@@ -3349,6 +3379,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     if (g_host.get() != host) return;
+    fm::overlay_set_frame_hook(nullptr);
+    { std::lock_guard<std::recursive_mutex> wait(g_pause_menu_mu); }   // a frame that was serving the page is done
     fm::overlay_unbind_vise_hud();
     if (g_tick_registered) g_host.unregister_tick(g_tick);
     g_tick_registered = false;

@@ -29,6 +29,11 @@
 void gta6cr_uninstall_size_watch();   // below: the swap chain size watch
 
 namespace fm {
+std::atomic<void (*)()> g_frame_hook{nullptr};
+void overlay_set_frame_hook(void (*hook)()) { g_frame_hook = hook; }
+} // namespace fm
+
+namespace fm {
 namespace {
 
 std::mutex g_mu;
@@ -716,6 +721,7 @@ std::atomic<HWND> g_sc_game{nullptr};
 
 HRESULT STDMETHODCALLTYPE size_present(IDXGISwapChain* sc, UINT sync, UINT flags)
 {
+    if (const auto hook = fm::g_frame_hook.load()) hook();
     __try {
         DXGI_SWAP_CHAIN_DESC d{};
         const HWND game = g_sc_game.load();
@@ -813,6 +819,7 @@ uint32_t load_ui_font(const fm::UiBridge* b, int px,const char* theme=nullptr)
 
 bool bridge_draw(const fm::UiBridge* b)
 {
+    if (const auto hook = fm::g_frame_hook.load()) hook();
     fm::OverlayState s;
     {
         std::lock_guard<std::mutex> lk(fm::g_mu);

@@ -165,6 +165,9 @@ void* overlay_game_window();
 void overlay_start(LogFn log);
 // VISE 0.5+ ("overlay_draw"): draw the HUD through VISE's own overlay from a HUD callback.
 void overlay_bind_vise_hud(const vise_host_api_v1* host);
+// Called once per game frame from the overlay (VISE's HUD draw and the swap chain), on the render thread.
+// It still runs while the game is paused, when VISE 0.6 runs no script ticks (issue #70).
+void overlay_set_frame_hook(void (*hook)());
 void overlay_unbind_vise_hud();
 void overlay_stop();
 void overlay_update(const OverlayState& s);

@@ -189,7 +189,9 @@ struct Stream {
     bool ever_item = false;
     uint64_t short_frames = 0;       // frames in a row the music ran out (nothing new to play)
     bool refill = false;             // ran out: silent until some music is buffered again
+    bool fresh = false;              // began right after Custom's hidden song was sent elsewhere
 };
+std::atomic<unsigned long long> g_switch_until{0};   // the plugin just sent Custom's hidden song elsewhere
 unsigned long long g_refill_note_ms = 0;
 unsigned g_refills = 0;
 std::mutex g_st_mu;
@@ -429,10 +431,16 @@ HRESULT hooked_enqueue(void* h, const uint8_t* cmd, uint32_t* total)
         std::lock_guard<std::mutex> lk(g_st_mu);
         Stream& s = g_streams[key];
         analyse(s, key, c, frames, in_len, in_ptr, out_len);
-        if ((s.custom || s.dj) && out_ptr && frames) {
+        // Custom's hidden song was just sent elsewhere: it goes on in a new stream, which is only recognized after some
+        // packets. They would be heard as a burst of the game's own song, so a stream born now stays silent until then.
+        // Songs are stereo: the game's effects, which are mono, are left alone.
+        const bool switching = GetTickCount64() < g_switch_until.load();
+        if (s.packets == 1) s.fresh = switching && s.ch == 2;
+        const bool unknown = s.fresh && switching && !s.custom && (!s.ever_item || kCatalog[s.item - 1].station == kCustomSource);
+        if ((s.custom || s.dj || unknown) && out_ptr && frames) {
             auto& q = g_pending[h];
             if (q.size() >= kMaxPending) q.pop_front();
-            q.push_back(Pending{key, stream, sequence, s.custom, s.dj, out_ptr, frames, out_len});
+            q.push_back(Pending{key, stream, sequence, s.custom, s.dj || unknown, out_ptr, frames, out_len});
             queued = true;
         }
     }
@@ -676,9 +684,13 @@ float game_feed_ahead()
             if (k < g_written) { const float v = g_ring[(size_t)(k % kRing) * 2]; sum += v * v; }
         return n ? std::sqrt(sum / n) : 0.0;
     };
-    const double before = level(at > 3 * kRate ? at - 3 * kRate : 0, at);
-    return before < 0.001 ? 0.0f : (float)(level(at, at + kRate * 26 / 100) / before);
+    // What the game has read and not played yet is lost with the old stream, so it has to be quiet as well.
+    const uint64_t from = at > kRate * 15 / 100 ? at - kRate * 15 / 100 : 0;
+    const double before = level(from > 3 * kRate ? from - 3 * kRate : 0, from);
+    return before < 0.001 ? 0.0f : (float)(level(from, at + kRate * 12 / 100) / before);
 }
+
+void game_audio_song_sent() { g_switch_until = GetTickCount64() + 600; }
 
 void game_feed_flush()
 {

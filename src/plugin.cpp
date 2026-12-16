@@ -1904,8 +1904,9 @@ void hold_hidden_song(const vise::game::NativeInvoker& inv, double dt)
     const float done = len - left;
     if (len < 60.f || left <= 0.f || done < 30.f) return;
     // The closer the end, the less quiet the moment has to be.
-    if (left > 4.f && fm::game_feed_ahead() > (left > 60.f ? 0.15f : left > 25.f ? 0.35f : 0.5f)) return;
+    if (left > 4.f && fm::game_feed_ahead() > (left > 60.f ? 0.02f : left > 30.f ? 0.15f : left > 12.f ? 0.35f : 0.5f)) return;
     inv.call<bool>(N::AUDIO::_SKIP_RADIO_STATION_FORWARD, fm::kCustomHash, kBackTo - done);
+    fm::game_audio_song_sent();
     s_wait = 10.0;
 }
 

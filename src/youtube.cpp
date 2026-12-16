@@ -328,10 +328,31 @@ bool ensure_tools()
     return ok;
 }
 
+bool all_digits(const std::string& s) { return !s.empty() && s.find_first_not_of("0123456789") == std::string::npos; }
+
+// A SoundCloud entry: its "sc-" id (from its id, or the number in an api.soundcloud.com/tracks/ link);
+// empty when it isn't one, or has no track number.
+bool soundcloud_entry(const Json& j)
+{
+    const std::string key = j.s("ie_key").empty() ? j.s("extractor_key") : j.s("ie_key");
+    return key.rfind("Soundcloud", 0) == 0 || j.s("url").find("soundcloud.com") != std::string::npos ||
+           j.s("webpage_url").find("soundcloud.com") != std::string::npos;
+}
+std::string soundcloud_id(const Json& j)
+{
+    std::string n = j.s("id");
+    if (!all_digits(n)) {
+        const std::string u = j.s("url");
+        const size_t at = u.find("/tracks/");
+        n = at == std::string::npos ? std::string() : u.substr(at + 8, u.find_first_not_of("0123456789", at + 8) - (at + 8));
+    }
+    return all_digits(n) ? "sc-" + n : std::string();
+}
+
 YtTrack track_from(const Json& j)
 {
     YtTrack t;
-    t.id = j.s("id");
+    t.id = soundcloud_entry(j) ? soundcloud_id(j) : j.s("id");
     t.title = j.s("title");
     t.duration = j.n("duration");
     std::string a = j.s("artist");
@@ -352,26 +373,43 @@ YtTrack track_from(const Json& j)
     return t;
 }
 
-std::vector<YtTrack> list(const std::string& url, std::string* name = nullptr)
+std::vector<YtTrack> list(const std::string& url, std::string* name = nullptr, bool full = false)
 {
     std::vector<YtTrack> out;
     std::string json;
     DWORD code = 1;
-    run(ytdlp_cmd(L"--flat-playlist -J " + q(widen(url))), json, 180000, &code);
+    // full: every song's own page too (slow). A SoundCloud set lists only track numbers without it.
+    run(ytdlp_cmd((full ? L"-i -J " : L"--flat-playlist -J ") + q(widen(url))), json, full ? 900000 : 180000, &code);
     Json root;
     JsonParser ps{json.data(), json.data() + json.size()};
     if (json.empty() || !ps.value(root) || root.kind != Json::Obj) return out;
     if (name) *name = root.s("title");
+    bool untitled = false;
     if (const Json* entries = root.get("entries"); entries && entries->kind == Json::Arr) {
         for (const Json& e : entries->arr) {
             if (e.kind != Json::Obj) continue;
             YtTrack t = track_from(e);
             // Skip deleted / private videos in playlists.
-            if (t.id.size() == 11 && t.title != "[Deleted video]" && t.title != "[Private video]") out.push_back(std::move(t));
+            if (soundcloud_track(t.id)) {
+                untitled = untitled || t.title.empty();
+                out.push_back(std::move(t));
+            } else if (t.id.size() == 11 && t.title != "[Deleted video]" && t.title != "[Private video]") {
+                out.push_back(std::move(t));
+            }
         }
     } else {
         YtTrack t = track_from(root);
         if (!t.id.empty()) out.push_back(std::move(t));
+    }
+    if (untitled && !full && !g_quit) {
+        L("youtube: SoundCloud only gave track numbers for %s; reading each song's name (takes a while for a big set)",
+          url.c_str());
+        std::string full_name;
+        auto named = list(url, &full_name, true);
+        if (!named.empty()) {
+            if (name && !full_name.empty()) *name = full_name;
+            return named;
+        }
     }
     return out;
 }
@@ -388,12 +426,17 @@ void prune_cache()
     do {
         if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) continue;
         const auto n=narrow(fd.cFileName);
-        // Delete only completed YouTube audio, never partial downloads or unrelated user files.
-        if (n.size()<13 || n[11]!='.' || n.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=11) continue;
-        const auto ext=n.substr(12);
+        // Delete only completed YouTube / SoundCloud audio, never partial downloads or unrelated user files.
+        const auto dot=n.find('.');
+        if (dot==std::string::npos) continue;
+        const auto id=n.substr(0,dot);
+        const bool youtube_id=dot==11 &&
+            id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")==std::string::npos;
+        if (!youtube_id && !soundcloud_track(id)) continue;
+        const auto ext=n.substr(dot+1);
         if (ext!="webm" && ext!="m4a" && ext!="mp4" && ext!="opus" && ext!="ogg" && ext!="mp3" && ext!="aac") continue;
         const unsigned long long sz = (unsigned long long)fd.nFileSizeHigh << 32 | fd.nFileSizeLow;
-        files.push_back({g_cache + L"\\" + fd.cFileName, n.substr(0,11), sz, fd.ftLastWriteTime});
+        files.push_back({g_cache + L"\\" + fd.cFileName, id, sz, fd.ftLastWriteTime});
         total += sz;
     } while (FindNextFileW(h, &fd));
     FindClose(h);
@@ -519,8 +562,8 @@ void cacher()
         std::string out;
         DWORD code = 1;
         const auto t0 = GetTickCount64();
-        run(ytdlp_cmd(L"-f bestaudio/best --no-playlist --no-mtime -o " + q(g_cache + L"\\%(id)s.%(ext)s") + L" " +
-                      q(L"https://www.youtube.com/watch?v=" + widen(id))),
+        run(ytdlp_cmd(L"-f bestaudio/best --no-playlist --no-mtime -o " + q(g_cache + L"\\" + widen(id) + L".%(ext)s") + L" " +
+                      q(widen(yt_page_url(id)))),
             out, 600000, &code);
         const double secs = (GetTickCount64() - t0) / 1000.0;
         if (yt_cached(id, have)) {
@@ -684,6 +727,12 @@ void yt_start(LogFn log, const YtConfig& cfg, std::vector<std::string> urls,
 }
 
 bool yt_started() { return g_started; }
+
+std::string yt_page_url(const std::string& id)
+{
+    if (soundcloud_track(id)) return "https://api.soundcloud.com/tracks/" + id.substr(3);
+    return "https://www.youtube.com/watch?v=" + id;
+}
 
 void yt_add(const std::string& url, std::function<void(std::vector<YtTrack>, std::string)> done, bool retry_tools)
 {

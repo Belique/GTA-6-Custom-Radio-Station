@@ -59,6 +59,14 @@ You can also edit `youtube.txt` while playing. Use one link per line. To name a 
 
 Only download music you're allowed to use. Check [YouTube's terms](https://www.youtube.com/static?template=terms) before using this feature.
 
+### SoundCloud
+
+SoundCloud links work like YouTube links: add them the same way (**Sources → YouTube Links → Add copied link**) or put them in `youtube.txt`. A track, a set (playlist), or an artist's tracks or likes page each becomes a source on Custom, and its songs are saved to the same cache.
+
+- Reading a big set the first time can take a while: SoundCloud only lists track numbers for sets, so the mod looks up each song's name.
+- SoundCloud Go+ tracks may only play a 30-second preview, and some tracks are blocked in some countries. Private links with a secret token aren't supported.
+- Check [SoundCloud's terms](https://soundcloud.com/terms-of-use) before using this feature.
+
 ### Spotify
 
 Start a song in Spotify, then select **Spotify** as your source on Custom. You sign in through Spotify, not the mod. The mod uses Windows media controls.

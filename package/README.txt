@@ -99,6 +99,16 @@ Mix=https://music.youtube.com/playlist?list=....
 Only download music you have permission to use. See
 https://www.youtube.com/static?template=terms
 
+SoundCloud
+~~~~~~~~~~
+
+SoundCloud links work like YouTube links: add them the same way (Sources >
+YouTube Links > Add copied link) or put them in youtube.txt. A track, a set
+(playlist), or an artist's tracks or likes page each becomes a source on Custom.
+Reading a big set the first time can take a while. Go+ tracks may only play a
+30-second preview, and private links with a secret token aren't supported. See
+https://soundcloud.com/terms-of-use
+
 Spotify
 ~~~~~~~
 

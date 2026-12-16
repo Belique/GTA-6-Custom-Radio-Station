@@ -192,7 +192,8 @@ std::string link_url(const std::string &line) {
     auto a = slash + 3, b = url.find('/', a);
     if (b == url.npos || b + 1 == url.size() ||
         !oneof(lower(url.substr(a, b - a)),
-               "youtube.com|www.youtube.com|music.youtube.com|m.youtube.com|youtu.be|www.youtu.be"))
+               "youtube.com|www.youtube.com|music.youtube.com|m.youtube.com|youtu.be|www.youtu.be|"
+               "soundcloud.com|www.soundcloud.com|m.soundcloud.com|on.soundcloud.com"))
         return {};
     if (url.find_first_of("\\\"'<>|") != url.npos ||
         std::any_of(url.begin(), url.end(), [](unsigned char c) { return c < 32; }))
@@ -220,6 +221,13 @@ std::string youtube_identity(const std::string &url) {
     };
     auto id=[](const std::string &s){return !s.empty() && s.find_first_not_of(
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")==s.npos;};
+    // SoundCloud: an artist, track, set or likes page; the path names it (soundcloud.com/artist/sets/name).
+    if (host.ends_with("soundcloud.com")) {
+        auto p=lower(path);
+        while (p.size()>1 && p.back()=='/') p.pop_back();
+        if (p.size()<2) return {};
+        return (host=="on.soundcloud.com" ? "https://on.soundcloud.com" : "https://soundcloud.com")+p;
+    }
     const bool short_host=host=="youtu.be" || host=="www.youtu.be";
     const bool deep=path.starts_with("/shorts/") || path.starts_with("/embed/") || path.starts_with("/live/");
     if (!short_host && !deep && path!="/watch" && path!="/playlist") return {};

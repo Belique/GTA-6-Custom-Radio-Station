@@ -409,7 +409,7 @@ const char kDefaultIni[] =
     "; point instead of the song's stereo, and gets muffled behind you, far away and through the car\n"
     "spatial_sound=1\n"
     ";\n"
-    "; YouTube / YouTube Music: put video, album or playlist links in youtube.txt (one per line).\n"
+    "; YouTube / YouTube Music / SoundCloud: put links in youtube.txt (one per line).\n"
     "; Each link becomes a music source on Custom, after Local Music; switch with the source buttons.\n"
     "; The first time, the mod downloads the tools it needs (yt-dlp, deno, ffmpeg; about 150 MB)\n"
     "; into the tools folder. 0 = don't download them (put yt-dlp.exe, deno.exe and ffmpeg.exe there yourself)\n"
@@ -796,9 +796,10 @@ std::string narrow(const std::wstring& w)
 }
 
 const char kDefaultYoutube[] =
-    "# GTA6 Custom Radio - YouTube / YouTube Music links\n"
+    "# GTA6 Custom Radio - YouTube / YouTube Music / SoundCloud links\n"
     "#\n"
-    "# One link per line: a playlist, an album or a single video. YouTube Music links work too.\n"
+    "# One link per line: a playlist, an album or a single video. YouTube Music links work too, and so do\n"
+    "# SoundCloud links: a track, a set (playlist), or an artist's tracks or likes page.\n"
     "# Each link is a music source on the Custom station (switch with the source button shown in the\n"
     "# controls box while the radio wheel is open, or Page Down).\n"
     "# You can put a name before a link:\n"

@@ -275,7 +275,7 @@ struct YtSource : Source {
             } else if (yt_downloading(id) && GetTickCount64() - await_ms < 30000) {
                 return true;
             } else {   // the download stopped (or takes too long): stream it instead
-                input = "https://www.youtube.com/watch?v=" + id;
+                input = yt_page_url(id);
                 is_page = true;
             }
             await = false;
@@ -319,7 +319,7 @@ std::unique_ptr<Source> open_plex(const YtTrack& t, const std::function<bool()>&
 
 std::unique_ptr<Source> open_youtube(const YtTrack& t)
 {
-    auto s=std::make_unique<YtSource>(t.id,"https://www.youtube.com/watch?v="+t.id,true,t.duration);
+    auto s=std::make_unique<YtSource>(t.id,yt_page_url(t.id),true,t.duration);
     if (!s->ok) return nullptr;
     s->song = t.title;
     s->artist = t.artist;

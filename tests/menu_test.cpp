@@ -329,6 +329,11 @@ int main(int argc, char **argv) {
     T(link_url("Mix=https://music.youtube.com/watch?v=a") == "https://music.youtube.com/watch?v=a");
     T(link_url("https://example.com/youtube.com/abc").empty());
     T(link_url("https://youtube.com@fake.test/a").empty());
+    T(link_url("Sets=https://soundcloud.com/artist/sets/chill") == "https://soundcloud.com/artist/sets/chill");
+    T(link_url("https://soundcloud.com.fake.test/artist").empty());
+    T(youtube_identity("https://soundcloud.com/Artist/Sets/Chill/?si=x") == "https://soundcloud.com/artist/sets/chill");
+    T(youtube_identity("https://m.soundcloud.com/artist/track") == youtube_identity("https://soundcloud.com/artist/track"));
+    T(youtube_identity("https://soundcloud.com/").empty());
     T(without_link("# keep\r\nOther=https://youtu.be/other\r\nMine=https://youtu.be/id\r\n", "https://youtu.be/id") ==
       "# keep\r\nOther=https://youtu.be/other\r\n");
     T(without_link("other=unchanged ; comment https://youtu.be/id\r\nMine=https://youtu.be/id\r\n",

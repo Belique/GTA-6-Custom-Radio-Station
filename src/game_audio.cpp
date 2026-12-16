@@ -168,6 +168,7 @@ std::atomic<unsigned long long> g_quiet_until{0};   // a skip / source change: i
 // instead of jumping ahead, and the player holds still while no stream reads (see game_feed_hand_depth).
 uint64_t g_hand_cursor = 0;
 unsigned long long g_hand_ms = 0;
+uint64_t g_hand_depth = 0;         // how far behind the newest sample that was
 constexpr unsigned long long kHandKeepMs = 10000;   // a gap this long or longer: the music had moved on
 unsigned g_in_rate = 0;
 double g_in_pos = 1.0;             // resampler read position in g_work
@@ -217,13 +218,19 @@ void fill(Stream& s, float* out, uint32_t frames, uint32_t ch)
         std::lock_guard<std::mutex> lk(g_ring_mu);
         const uint64_t w = g_written;
         const uint64_t lead = g_live.load() ? kLeadLive : kLead;
+        bool placed = false;
         if (!s.cursor_set || s.cursor + kTooOld < w || s.cursor > w) {
             const unsigned long long now = GetTickCount64();
             const unsigned long long gap = g_hand_ms ? now - g_hand_ms : ~0ull;
             const bool carry = gap < kHandKeepMs && g_hand_cursor <= w && g_hand_cursor + kTooOld >= w;
-            s.cursor = carry ? g_hand_cursor : (w > lead ? w - lead : 0);
+            // A live source can't hold still, and starting where the last stream stopped would add every gap to the
+            // delay: it carries on as far behind as it was.
+            const bool live = g_live.load();
+            const uint64_t behind = carry && live ? std::clamp(g_hand_depth, lead / 2, lead) : lead;
+            s.cursor = carry && !live ? g_hand_cursor : (w > behind ? w - behind : 0);
             s.cursor_set = true;
             s.refill = false;
+            placed = true;
             // A new stream takes over from one that stopped (not a second radio playing alongside).
             if (g_log && g_custom_playing.load() && gap >= 60 && gap != ~0ull) {
                 static int s_notes = 200;
@@ -234,6 +241,8 @@ void fill(Stream& s, float* out, uint32_t frames, uint32_t ch)
             }
         }
         if (s.cursor < g_flush_at) s.cursor = g_flush_at;   // skipped: the old audio is not played out
+        // Nothing queued yet (the radio was just turned on): wait for it now, not after a first crumb of the song.
+        if (placed && w - s.cursor < lead / 2) s.refill = true;
         // After running out: stay silent until half the lead is buffered again. Reading each bit the moment
         // it arrived kept the stream at the very edge, so it ran out again and again: heard as crackling.
         if (s.refill && w - s.cursor >= lead / 2) s.refill = false;
@@ -243,7 +252,7 @@ void fill(Stream& s, float* out, uint32_t frames, uint32_t ch)
             if (ch == 2) { tmp[i * 2] = g_ring[k]; tmp[i * 2 + 1] = g_ring[k + 1]; }
             else tmp[i] = 0.5f * (g_ring[k] + g_ring[k + 1]);
         }
-        if (i > 0) { g_hand_cursor = s.cursor; g_hand_ms = GetTickCount64(); }
+        if (i > 0) { g_hand_cursor = s.cursor; g_hand_ms = GetTickCount64(); g_hand_depth = w - s.cursor; }
         // The music ran out while Custom plays (the player fell behind): note gaps you'd hear.
         if (i < frames && g_custom_playing.load()) {
             if (!s.refill) {
@@ -647,6 +656,28 @@ void game_feed_set_live(bool on)
     // Switched between a live source and the others: streams take their place again at the new lead.
     std::lock_guard<std::mutex> lk(g_st_mu);
     for (auto& kv : g_streams) kv.second.cursor_set = false;
+}
+
+float game_feed_ahead()
+{
+    // Lock order as in the packet hook: streams, then the ring.
+    std::lock_guard<std::mutex> sl(g_st_mu);
+    std::lock_guard<std::mutex> rl(g_ring_mu);
+    const unsigned long long now = GetTickCount64();
+    const Stream* s = nullptr;
+    for (const auto& kv : g_streams)
+        if (kv.second.custom && kv.second.cursor_set && now - kv.second.last_ms < 500 && (!s || kv.second.last_ms > s->last_ms)) s = &kv.second;
+    if (!s) return 1.0f;
+    const uint64_t at = s->cursor < g_flush_at ? g_flush_at : s->cursor;
+    const auto level = [&](uint64_t from, uint64_t to) {
+        double sum = 0.0;
+        uint32_t n = 0;
+        for (uint64_t k = from; k < to; k += 8, ++n)
+            if (k < g_written) { const float v = g_ring[(size_t)(k % kRing) * 2]; sum += v * v; }
+        return n ? std::sqrt(sum / n) : 0.0;
+    };
+    const double before = level(at > 3 * kRate ? at - 3 * kRate : 0, at);
+    return before < 0.001 ? 0.0f : (float)(level(at, at + kRate * 26 / 100) / before);
 }
 
 void game_feed_flush()

@@ -896,6 +896,9 @@ void RadioEngine::prev_track()
     station_gen_++;
 }
 
+// How long the game may go without a frame before a desktop player counts as paused with it.
+constexpr unsigned long long kAppHitchMs = 1500;
+
 void RadioEngine::heartbeat() { hb_ms_ = GetTickCount64(); }
 
 void RadioEngine::set_tracks(int station, std::vector<YtTrack> tracks)
@@ -1074,7 +1077,9 @@ void RadioEngine::worker()
         }
         const int media = spot ? stations_[st].media : 0;
         const bool requested = spot && media_requested(st);
-        const bool play = requested && playing_ && GetTickCount64() - hb_ms_.load() <= 300;
+        // One slow frame (the game loading a part of the map) is not the game stopping: switching the feed off and on
+        // for it made every stream take its place again, heard as the song jumping back and forth.
+        const bool play = requested && playing_ && GetTickCount64() - hb_ms_.load() <= kAppHitchMs;
         if (!play) spotify_set_playing(false);
         spotify_set_active(requested ? media : 0);
         if (play) spotify_set_playing(true);

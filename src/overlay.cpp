@@ -654,8 +654,26 @@ HRESULT STDMETHODCALLTYPE size_present(IDXGISwapChain* sc, UINT sync, UINT flags
     return prev ? prev(sc, sync, flags) : S_OK;
 }
 
+// Wine's own files carry a mark right after the DOS header.
+bool wine_made(const wchar_t* name)
+{
+    const auto* m = reinterpret_cast<const char*>(GetModuleHandleW(name));
+    return m && !std::memcmp(m + 0x40, "Wine builtin DLL", 16);
+}
+
+// Wine can run with DXVK's dxgi.dll next to its own d3d11.dll (a setup for Direct3D 12 games). The two don't work
+// together: creating the device below crashes the game.
+bool mixed_direct3d()
+{
+    return wine_made(L"d3d11.dll") != wine_made(L"dxgi.dll");
+}
+
 void install_size_watch()
 {
+    if (mixed_direct3d()) {
+        if (fm::g_log) fm::g_log("bar: Direct3D 11 and DXGI come from different places here; the bars follow the window");
+        return;
+    }
     WNDCLASSW wc{};
     wc.lpfnWndProc = DefWindowProcW;
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -724,6 +742,14 @@ bool bridge_draw(const fm::UiBridge* b)
     }
     if(!b->draw_rect || (!b->draw_text &&
        (b->size<offsetof(fm::UiBridge,draw_text_ex)+sizeof(void*) || !b->draw_text_ex)))return false;
+    // VISE reads fonts from its scripts folder only, and only with vise-luau installed. Without them the text comes in a
+    // tiny bitmap font. Under Wine the HUD's own windows work well, so they take over.
+    static const bool readable = !wine_made(L"ntdll.dll") || load_ui_font(b, 16);
+    if (!readable) {
+        static std::atomic<bool> said{false};
+        if (fm::g_log && !said.exchange(true)) fm::g_log("radio HUD: VISE can't read the HUD's fonts here; the HUD uses its own windows");
+        return false;
+    }
     if(fm::g_reload_fonts.exchange(false)){
         g_font_times_px=g_font_ctl_px=g_font_np_px=0;
         g_bridge_game=nullptr;

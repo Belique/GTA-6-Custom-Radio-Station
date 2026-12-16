@@ -37,6 +37,7 @@ constexpr Placement settings_order[]={
     {"pad_wheel_pause",controls_tab,wheel_section,"Play / pause (hold)"},
     {"pause_hold_seconds",controls_tab,wheel_section,"Play / pause hold (seconds)"},
     {"pad_wheel_hold_repeat",controls_tab,wheel_section,"Repeat song (hold)"},
+    {"repeat_hold_seconds",controls_tab,wheel_section,"Repeat hold (seconds)"},
     {"wheel_volume",controls_tab,wheel_section,"Wheel volume controls"},
     {"pad_wheel_vol_up",controls_tab,wheel_section,"Volume up"},
     {"pad_wheel_vol_down",controls_tab,wheel_section,"Volume down"},
@@ -90,7 +91,9 @@ bool audio_meter(const Field& f){
 }
 constexpr int full_scale=100;
 // Wheel hold times move in tenths of a second; Now Playing time in milliseconds.
-bool hold_time(const Field& f){return f.key=="pause_hold_seconds" || f.key=="source_hold_seconds";}
+bool hold_time(const Field& f){
+    return f.key=="pause_hold_seconds" || f.key=="repeat_hold_seconds" || f.key=="source_hold_seconds";
+}
 int slider_scale(const Field& f){return f.key=="now_playing_seconds"?1000:hold_time(f)?10:1;}
 const Placement* placement(const Field& f){
     for(const auto& p:settings_order)if(f.key==p.key)return &p;

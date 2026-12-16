@@ -77,7 +77,7 @@ static std::string effective_number(const Field &f,const std::string &value) {
     if (f.key!="music_boost" && f.key!="spotify_boost" && f.key!="apple_music_boost" &&
         f.key!="scrub_step_seconds" && f.key!="volume_step" &&
         f.key!="level_target" && f.key!="now_playing_seconds" &&
-        f.key!="pause_hold_seconds" && f.key!="source_hold_seconds") return value;
+        f.key!="pause_hold_seconds" && f.key!="repeat_hold_seconds" && f.key!="source_hold_seconds") return value;
     char *end=nullptr;
     const double n=std::strtod(value.c_str(),&end);
     if (end==value.c_str() || *end) return value;
@@ -108,7 +108,7 @@ static std::string unit(const Field &f) {
     if (k == "outside_range" || k == "radio_range")
         return " m";
     if (k == "scrub_step_seconds" || k == "vol_bar_seconds" || k == "now_playing_seconds" ||
-        k == "pause_hold_seconds" || k == "source_hold_seconds")
+        k == "pause_hold_seconds" || k == "repeat_hold_seconds" || k == "source_hold_seconds")
         return " s";
     if (k == "youtube_cache_mb" || k == "youtube_preload_mb")
         return " MiB";

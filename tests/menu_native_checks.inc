@@ -112,7 +112,7 @@ static int check_native_radio(){
         REQUIRE(help.find("Saves automatically.")==std::string::npos);
     }
     REQUIRE(!field("pad_scrub_hold") && ix("pad_scrub_hold")==n.items().size());
-    REQUIRE(expected==72 && hidden==33);
+    REQUIRE(expected==73 && hidden==33);
     REQUIRE(row("volume").label=="Custom Radio (%)" && row("game_radio_volume").label=="Built-in stations (%)");
     REQUIRE(row("volume").help.find("100%")!=std::string::npos);
     REQUIRE(row("key_pause").label=="Play / pause: Pause");
@@ -311,7 +311,7 @@ static int check_native_radio(){
     REQUIRE(change("controls_preset",1) && row("controls_preset").label=="Controls preset: Automatic");
     REQUIRE(command(8,"controls_preset") && data["controls_preset"]=="custom");
     for(auto id:{"pad_wheel_hold_next_source","pad_wheel_hold_prev_source","pad_wheel_pause","pad_wheel_hold_repeat",
-                 "source_hold_seconds","pause_hold_seconds"})
+                 "source_hold_seconds","pause_hold_seconds","repeat_hold_seconds"})
         REQUIRE(row(id).section=="CONTROLLER - RADIO WHEEL" && row(id).tab=="CONTROLS");
     REQUIRE(row("pad_wheel_pause").label=="Play / pause (hold): Unassigned");
     // Hold times move in half seconds on the slider; Select allows any tenth.

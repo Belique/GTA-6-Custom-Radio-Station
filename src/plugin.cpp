@@ -181,7 +181,7 @@ struct Config {
     // wheel song button; its tap then skips the song on release (wheel_hold.hpp).
     WORD pad_wheel_pause = 0, pad_wheel_hold_next_source = 0, pad_wheel_hold_prev_source = 0;
     WORD pad_wheel_hold_repeat = XINPUT_GAMEPAD_RIGHT_THUMB;   // hold R3 on the open wheel: repeat the song playing
-    float pause_hold_seconds = 2.0f, source_hold_seconds = 4.0f;   // 0 = on press
+    float pause_hold_seconds = 2.0f, repeat_hold_seconds = 2.0f, source_hold_seconds = 4.0f;   // 0 = on press
     // controls_preset, for the controls box: 0 custom (keys and buttons), 1 keyboard (keys only),
     // 2 xbox / dualsense (buttons only), 3 auto (whichever was used last).
     int controls_device = 0;
@@ -242,10 +242,11 @@ const char kDefaultIni[] =
     ";   keyboard   keyboard shortcuts only, for any keyboard (60% too): = / - songs, . / , source,\n"
     ";              P play / pause, [ repeat, 0 / 9 volume, O / U seek on the wheel; controller\n"
     ";              shortcuts unassigned\n"
-    ";   Hold times: pause_hold_seconds (2) and source_hold_seconds (4), further down.\n"
+    ";   Hold times: pause_hold_seconds (2), repeat_hold_seconds (2) and source_hold_seconds (4),\n"
+    ";   further down.\n"
     "; With a preset, the key_ / pad_ lines are ignored and the menu can't rebind them,\n"
-    "; except shuffle, Custom on/off and the anytime pad repeat (key_ / pad_shuffle, key_ / pad_toggle,\n"
-    "; pad_repeat): always your own.\n"
+    "; except shuffle and Custom on/off (key_ / pad_shuffle, key_ / pad_toggle): always your own.\n"
+    "; pad_repeat and key_repeat are only used with controls_preset=custom.\n"
     "controls_preset=custom\n"
     ";\n"
     "; mode = wheel      pick Custom on the radio wheel; no shortcut needed\n"
@@ -477,10 +478,12 @@ const char kDefaultIni[] =
     "pad_wheel_pause=\n"
     "pad_wheel_hold_next_source=\n"
     "pad_wheel_hold_prev_source=\n"
-    "; hold on the open wheel to repeat the song playing (hold again to stop; uses pause_hold_seconds).\n"
-    "; It can share pad_wheel_pause's button: a tap then plays / pauses and a hold repeats.\n"
+    "; hold on the open wheel to repeat the song playing (hold again to stop) for repeat_hold_seconds.\n"
+    "; On pad_wheel_pause's button, a press shorter than repeat_hold_seconds plays / pauses and the\n"
+    "; full hold repeats; pause_hold_seconds is for a play / pause button of its own.\n"
     "pad_wheel_hold_repeat=RS\n"
     "pause_hold_seconds=2\n"
+    "repeat_hold_seconds=2\n"
     "source_hold_seconds=4\n"
     "pad_next_source=\n"
     "pad_prev_source=\n"
@@ -771,6 +774,7 @@ Config parse_config(const std::string& text)
             c.button_names = u == "PLAYSTATION" || u == "PS" ? 1 : u == "XBOX" ? 2 : 0;
         }
         else if (k == "PAUSE_HOLD_SECONDS") c.pause_hold_seconds = bounded_setting("pause_hold_seconds", v, c.pause_hold_seconds);
+        else if (k == "REPEAT_HOLD_SECONDS") c.repeat_hold_seconds = bounded_setting("repeat_hold_seconds", v, c.repeat_hold_seconds);
         else if (k == "SOURCE_HOLD_SECONDS") c.source_hold_seconds = bounded_setting("source_hold_seconds", v, c.source_hold_seconds);
         else if (k == "VOLUME_STEP") c.volume_step = std::clamp(atoi(v.c_str()), 1, fm::menu::max_wheel_volume_step);
         else if (k == "GAME_RADIO_VOLUME") c.game_radio_volume = std::clamp(atoi(v.c_str()), 0, 100);
@@ -1504,7 +1508,7 @@ static bool pad_pause_pressed(uint64_t now) {
     if(!c)return false;
     if(c!=g_cfg.pad_wheel_hold_repeat)return pad_combo(c);
     static fm::WheelHold tap;
-    const uint64_t ms=uint64_t(std::lround(std::clamp(g_cfg.pause_hold_seconds,0.f,10.f)*1000));
+    const uint64_t ms=uint64_t(std::lround(std::clamp(g_cfg.repeat_hold_seconds,0.f,10.f)*1000));
     return tap.poll(c,true,true,ms,true,g_pad_now,now)==fm::WheelHold::tap;
 }
 // A wheel song button that is also a hold button skips on release instead (WheelHolds).
@@ -1530,8 +1534,11 @@ struct WheelHolds {
     struct Fired {bool next_song=false,prev_song=false,next_source=false,prev_source=false,pause=false,repeat=false;};
     Fired poll(bool open,WORD pad,uint64_t now) {
         auto ms=[](float s){return uint64_t(std::lround(std::clamp(s,0.f,10.f)*1000));};
-        const uint64_t source_ms=ms(g_cfg.source_hold_seconds),pause_ms=ms(g_cfg.pause_hold_seconds);
-        auto partner_ms=[&](WORD c){return (c==g_cfg.pad_wheel_pause || c==g_cfg.pad_wheel_hold_repeat)?pause_ms:source_ms;};
+        const uint64_t source_ms=ms(g_cfg.source_hold_seconds),pause_ms=ms(g_cfg.pause_hold_seconds),
+                       repeat_ms=ms(g_cfg.repeat_hold_seconds);
+        auto partner_ms=[&](WORD c){
+            return c==g_cfg.pad_wheel_hold_repeat?repeat_ms:c==g_cfg.pad_wheel_pause?pause_ms:source_ms;
+        };
         using G=fm::WheelHold;
         auto tap=[&](G& s,WORD c){
             return hold_shared(c) && s.poll(c,true,true,partner_ms(c),open,pad,now)==G::tap;
@@ -1543,12 +1550,13 @@ struct WheelHolds {
         f.next_source=held(next_source,g_cfg.pad_wheel_hold_next_source,source_ms);
         f.prev_source=held(prev_source,g_cfg.pad_wheel_hold_prev_source,source_ms);
         if(pause_shares_repeat()) {
-            const auto g=repeat.poll(g_cfg.pad_wheel_hold_repeat,true,true,pause_ms,open,pad,now);
+            // One button: a press shorter than the repeat hold plays / pauses, the hold repeats.
+            const auto g=repeat.poll(g_cfg.pad_wheel_hold_repeat,true,true,repeat_ms,open,pad,now);
             f.pause=g==G::tap && g_cfg.pad_pause!=g_cfg.pad_wheel_pause;   // else pad_pause does it
             f.repeat=g==G::hold;
         } else {
             f.pause=held(pause,g_cfg.pad_wheel_pause,pause_ms) && g_cfg.pad_pause!=g_cfg.pad_wheel_pause;
-            f.repeat=held(repeat,g_cfg.pad_wheel_hold_repeat,pause_ms);
+            f.repeat=held(repeat,g_cfg.pad_wheel_hold_repeat,repeat_ms);
         }
         return f;
     }
@@ -1790,7 +1798,7 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
             bind(pause_shares_repeat()?std::string("Play / pause"):fm::hold_label("Play / pause",g_cfg.pause_hold_seconds),
                  0,pad_name(g_cfg.pad_wheel_pause));
         if(g_cfg.pad_wheel_hold_repeat)
-            bind(fm::hold_label("Repeat song",g_cfg.pause_hold_seconds),0,pad_name(g_cfg.pad_wheel_hold_repeat));
+            bind(fm::hold_label("Repeat song",g_cfg.repeat_hold_seconds),0,pad_name(g_cfg.pad_wheel_hold_repeat));
         bind("Next song",g_cfg.key_next_track,either(g_cfg.pad_wheel_next_track,g_cfg.pad_next_track));
         bind("Previous song",g_cfg.key_prev_track,either(g_cfg.pad_wheel_prev_track,g_cfg.pad_prev_track));
         bind("Seek forward",g_cfg.key_scrub_fwd,xbox_names()?"RT":"R2");

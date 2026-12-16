@@ -275,8 +275,13 @@ int wmain(int argc, wchar_t **argv) {
                 xbox.pad_wheel_hold_next_source==XINPUT_GAMEPAD_START &&
                 xbox.pad_wheel_hold_prev_source==XINPUT_GAMEPAD_BACK &&
                 xbox.pad_wheel_hold_repeat==XINPUT_GAMEPAD_X && !xbox.key_repeat);
-        REQUIRE(xbox.pause_hold_seconds==2.0f && xbox.source_hold_seconds==4.0f);
-        const auto timed=parse_config("controls_preset=dualsense\npause_hold_seconds=1.5\nsource_hold_seconds=60\n");
+        REQUIRE(xbox.pause_hold_seconds==2.0f && xbox.repeat_hold_seconds==2.0f && xbox.source_hold_seconds==4.0f);
+        const auto timed=parse_config("controls_preset=dualsense\npause_hold_seconds=1.5\nsource_hold_seconds=60\n"
+                                      "repeat_hold_seconds=0.5\npad_repeat=SQUARE\nkey_repeat=R\n");
+        // Repeat has its own hold time; a preset ignores the user's pad_repeat / key_repeat lines.
+        REQUIRE(timed.repeat_hold_seconds==0.5f && !timed.pad_repeat && !timed.key_repeat);
+        REQUIRE(parse_config("pad_repeat=SQUARE\nkey_repeat=R\n").pad_repeat==XINPUT_GAMEPAD_X &&
+                parse_config("controls_preset=custom\nkey_repeat=R\n").key_repeat=='R');
         REQUIRE(timed.pause_hold_seconds==1.5f && timed.source_hold_seconds==10.0f &&
                 timed.pad_wheel_pause==XINPUT_GAMEPAD_RIGHT_THUMB && timed.pad_wheel_hold_repeat==XINPUT_GAMEPAD_X);
         REQUIRE(!Config{}.pad_wheel_pause && !Config{}.pad_wheel_hold_next_source && !Config{}.pad_wheel_hold_prev_source);

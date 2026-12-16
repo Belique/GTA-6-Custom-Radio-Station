@@ -270,11 +270,14 @@ void analyse(Stream& s, uint64_t skey, const uint8_t* c, uint32_t frames, uint32
             if (const uint32_t item = index_find((uint64_t)s.prev_crc << 32 | crc); item >= 1 && item <= kItems) {
                 // A stream plays one recording from start to end: once it is Custom's song, it stays so.
                 // When a real station plays the same song too, the first stream found is Custom's.
+                // Custom's songs come only from Back Country: another station's song of about the same length
+                // (EOO, 204.32 s, against PICKUP_MAN, 204.38 s) is not Custom's, however close the lengths are.
                 bool custom;
-                const int m = is_custom_song(kCatalog[item - 1].seconds);
+                const int m = kCatalog[item - 1].station == kCustomSource ? is_custom_song(kCatalog[item - 1].seconds) : 0;
                 if (s.custom && s.item == item) custom = true;
                 else if (m == 2) {
-                    custom = true;
+                    // Back Country plays the same song right now: it can only be Custom's with Custom tuned.
+                    custom = g_custom_playing.load();
                     for (const auto& kv : g_streams)
                         if (&kv.second != &s && kv.second.custom && kv.second.item == item) { custom = false; break; }
                 } else custom = m == 1;

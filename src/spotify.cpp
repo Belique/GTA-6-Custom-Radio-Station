@@ -73,7 +73,12 @@ std::wstring lower(std::wstring s)
     return s;
 }
 
-bool is_spotify_app(const std::wstring& aumid) { return lower(aumid).find(L"spotify") != std::wstring::npos; }
+// Spotify, or Spotifast (a lighter Spotify app: spotifast.exe, issue #65); "spotify" is not in "spotifast".
+bool is_spotify_app(const std::wstring& aumid)
+{
+    const std::wstring a = lower(aumid);
+    return a.find(L"spotify") != std::wstring::npos || a.find(L"spotifast") != std::wstring::npos;
+}
 bool is_tidal_app(const std::wstring& aumid) { return lower(aumid).find(L"tidal") != std::wstring::npos; }   // com.squirrel.TIDAL.TIDAL
 bool is_app(int target, const std::wstring& aumid)
 {
@@ -95,7 +100,7 @@ bool is_browser(const std::wstring& aumid)
 std::vector<std::wstring> mixer_names(const std::wstring& aumid)
 {
     const std::wstring a = lower(aumid);
-    if (is_spotify_app(a)) return {L"spotify.exe"};
+    if (is_spotify_app(a)) return {L"spotify.exe", L"spotifast.exe"};
     if (is_tidal_app(a)) return {L"tidalplayer.exe", L"tidal.exe"};   // TIDAL renders its audio in TIDALPlayer.exe
     if (apple_is_app(a)) return apple_mixer_names();
     if (a.find(L"msedge") != std::wstring::npos) return {L"msedge.exe"};
@@ -889,7 +894,8 @@ bool streaming_app_installed(int target)
     // packages (Spotify's SpotifyAB.SpotifyMusic, TIDAL's WiMPMusic) are checked too.
     if (target == 1)
         return protocol_registered(L"spotify") || file_installed(L"APPDATA", L"Spotify\\Spotify.exe") ||
-               store_package_installed(L"SpotifyAB.SpotifyMusic");
+               store_package_installed(L"SpotifyAB.SpotifyMusic") ||
+               file_installed(L"LOCALAPPDATA", L"Programs\\Spotifast\\spotifast.exe");   // Spotifast (#65)
     if (target == 3)
         return protocol_registered(L"tidal") || file_installed(L"LOCALAPPDATA", L"TIDAL\\TIDAL.exe") ||
                store_package_installed(L"WiMPMusic.27241E05630EA");

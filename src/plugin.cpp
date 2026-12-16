@@ -2950,7 +2950,9 @@ static RadioHost radio_host_layout(const std::wstring& bin){
 
 
 #if VISE_ABI_MINOR >= 4
-// The ABI 1.1 table ends where ABI 1.4 starts; the HUD callbacks the overlay reaches by offset sit at 152.
+// The ABI 1.1 table is 88 bytes (it ends before is_menu_open); ABI 1.4 starts at 128; the HUD callbacks the
+// overlay reaches by offset sit at 152.
+static_assert(offsetof(vise_host_api_v1, is_menu_open) == 88);
 static_assert(offsetof(vise_host_api_v1, register_script) == 128);
 static_assert(offsetof(vise_host_api_v1, register_hud) == 152);
 #endif
@@ -2961,7 +2963,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // functions are only used when the host has them. The SDK's own check would refuse every host older
     // than the SDK, so the plugin checks the ABI 1.1 table it needs itself, and asks for no newer ABI
     // than the host offers.
-    constexpr uint32_t kAbi11TableSize = 128;   // vise_host_api_v1 up to unregister_tick (ABI 1.1)
+    constexpr uint32_t kAbi11TableSize = 88;    // vise_host_api_v1 through resolve_native_name (ABI 1.1)
     if (!host) return VISE_ERR_INVALID_ARG;
     if (host->abi_major != VISE_ABI_MAJOR || host->abi_minor < 1 || host->size < kAbi11TableSize)
         return VISE_ERR_ABI_MISMATCH;

@@ -1458,6 +1458,11 @@ void RadioEngine::worker()
             if (depth >= 0) {
                 pace_clock = 0;
                 if (depth >= kFeedTarget) { Sleep(5); continue; }
+            } else if (const long long held = game_feed_hand_depth(); held >= 0) {
+                // The game read Custom moments ago and is switching to its next song (a new stream): hold
+                // here, so the new stream carries on where the last one stopped (issue #30).
+                pace_clock = 0;
+                if (held >= kFeedTarget) { Sleep(5); continue; }
             } else {
                 // No stream of the game reads Custom right now: keep time like a radio playing on.
                 const unsigned long long now = GetTickCount64();

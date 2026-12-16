@@ -163,6 +163,12 @@ std::vector<float> g_ring(kRing * 2);
 uint64_t g_written = 0;            // frames written so far
 uint64_t g_flush_at = 0;           // frame where the newest song / skip starts
 std::atomic<unsigned long long> g_quiet_until{0};   // a skip / source change: its short gap isn't noted
+// Where the game last read your music, and when (issue #30). Every few minutes the game ends the Back
+// Country song Custom plays in and starts another, in a new stream: that stream carries on from here
+// instead of jumping ahead, and the player holds still while no stream reads (see game_feed_hand_depth).
+uint64_t g_hand_cursor = 0;
+unsigned long long g_hand_ms = 0;
+constexpr unsigned long long kHandKeepMs = 10000;   // a gap this long or longer: the music had moved on
 unsigned g_in_rate = 0;
 double g_in_pos = 1.0;             // resampler read position in g_work
 std::vector<float> g_work;         // last 3 input frames, then the new ones (stereo)
@@ -212,9 +218,20 @@ void fill(Stream& s, float* out, uint32_t frames, uint32_t ch)
         const uint64_t w = g_written;
         const uint64_t lead = g_live.load() ? kLeadLive : kLead;
         if (!s.cursor_set || s.cursor + kTooOld < w || s.cursor > w) {
-            s.cursor = w > lead ? w - lead : 0;
+            const unsigned long long now = GetTickCount64();
+            const unsigned long long gap = g_hand_ms ? now - g_hand_ms : ~0ull;
+            const bool carry = gap < kHandKeepMs && g_hand_cursor <= w && g_hand_cursor + kTooOld >= w;
+            s.cursor = carry ? g_hand_cursor : (w > lead ? w - lead : 0);
             s.cursor_set = true;
             s.refill = false;
+            // A new stream takes over from one that stopped (not a second radio playing alongside).
+            if (g_log && g_custom_playing.load() && gap >= 60 && gap != ~0ull) {
+                static int s_notes = 200;
+                if (s_notes-- > 0)
+                    g_log(carry ? "game-sound: the game switched Custom's song after a %llu ms gap; your music carries on"
+                                : "game-sound: the game switched Custom's song after a %llu ms gap; your music had moved on",
+                          gap);
+            }
         }
         if (s.cursor < g_flush_at) s.cursor = g_flush_at;   // skipped: the old audio is not played out
         // After running out: stay silent until half the lead is buffered again. Reading each bit the moment
@@ -226,6 +243,7 @@ void fill(Stream& s, float* out, uint32_t frames, uint32_t ch)
             if (ch == 2) { tmp[i * 2] = g_ring[k]; tmp[i * 2 + 1] = g_ring[k + 1]; }
             else tmp[i] = 0.5f * (g_ring[k] + g_ring[k + 1]);
         }
+        if (i > 0) { g_hand_cursor = s.cursor; g_hand_ms = GetTickCount64(); }
         // The music ran out while Custom plays (the player fell behind): note gaps you'd hear.
         if (i < frames && g_custom_playing.load()) {
             if (!s.refill) {
@@ -653,6 +671,14 @@ long long game_feed_depth()
         if (best < 0 || d < best) best = d;
     }
     return best;
+}
+
+long long game_feed_hand_depth()
+{
+    std::lock_guard<std::mutex> rl(g_ring_mu);
+    if (!g_hand_ms || GetTickCount64() - g_hand_ms >= kHandKeepMs || g_hand_cursor > g_written) return -1;
+    const uint64_t from = g_hand_cursor < g_flush_at ? g_flush_at : g_hand_cursor;
+    return g_written > from ? (long long)(g_written - from) : 0;
 }
 
 bool game_audio_custom_heard(unsigned ms)

@@ -122,6 +122,8 @@ through Spotify, not the mod. The mod uses Windows media controls.
 - Web player: Audio goes straight through the browser, without the game's
   directional sound or muffling. Leave game audio on for your other sources.
   Volume changes affect the whole browser, so keep other tabs quiet.
+- Microsoft Store and Spotifast: The Spotify app from the Microsoft Store and
+  Spotifast count as the desktop app too.
 
 When you switch sources or close the game normally, the mod restores the mixer
 levels it changed. It respects later manual adjustments.

@@ -150,9 +150,12 @@ function Get-RunnerExesInDir([string]$dir) {
     foreach ($exe in $RUNNER_EXES) {
         if (Test-Path -LiteralPath (Join-Path $dir $exe) -PathType Leaf) { $found += $exe }
     }
+    # Renumbered SHADDER engines (patterns); inline so this works on its own too.
     foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.exe' -File -ErrorAction SilentlyContinue)) {
         $n = $f.Name.ToLowerInvariant()
-        if ($found -notcontains $n -and (Test-RunnerExeName $n)) { $found += $n }
+        foreach ($pat in @($RUNNER_EXE_PATTERNS)) {
+            if ($pat -and $found -notcontains $n -and $n -like $pat) { $found += $n }
+        }
     }
     return ,$found
 }
@@ -358,7 +361,8 @@ function Select-ViseMode($state, [switch]$SkipVise) {
             '0' { return 'cancel' }
             '1' {
                 # VISE 0.6.0+ runs Kerosene (the ViceHook mod menu) next to VISE, so both mods work together.
-                $Opts.Kerosene = Read-YesNo '  Also install Kerosene, the mod menu (F4)? VISE Menu moves to Insert.' $false
+                $kerosene = Read-YesNo '  Also install Kerosene, the mod menu (F4)? VISE Menu moves to Insert.' $false
+                if ($Opts) { $Opts.Kerosene = $kerosene }
                 return 'install'
             }
             '2' { return 'keep' }

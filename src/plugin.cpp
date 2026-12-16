@@ -2775,13 +2775,33 @@ void VISE_CALL on_tick(void*, double dt)
             if (!s_logged) { s_logged = true; logf("game-sound: Custom set to songs only (no ads or talk segments)"); }
         }
     }
-    const bool heard = g_game_sound && (fm::game_audio_custom_heard(1500) || (g_custom_speaker_near && !in_vehicle));
+    // The music only runs for a radio that really is on Custom: the car you're in (selected), the car you just
+    // left with its radio on, or a speaker near you. The sound alone is not proof of it.
+    bool left_car = false;
+    if (g_game_sound && g_cfg.wheel_mode) {
+        static vise::NativeHandle s_left{};
+        static double s_grace = 0.0;
+        if (in_vehicle) {
+            // The radio's on-flag can go off while you are still climbing out: only another station / car forgets it.
+            if (g_custom_live) { s_left = veh; s_grace = 1.0; }
+            else if (!same(s_left, veh) || (g_last_station_hash != 0 && g_last_station_hash != fm::kCustomHash)) s_left = {};
+        } else if (s_left.valid() && ped.valid()) {
+            const bool exists = inv.call<bool>(N::ENTITY::DOES_ENTITY_EXIST, s_left);
+            const bool on = exists && inv.call<bool>(N::AUDIO::_GET_ENTITY_RADIO_IS_ON, s_left);
+            if (on && (inv.call<uint32_t>(N::AUDIO::_GET_ENTITY_RADIO_STATION, s_left) == fm::kCustomHash ||
+                       inv.call<uint32_t>(N::AUDIO::_GET_ENTITY_TUNED_RADIO_STATION, s_left) == fm::kCustomHash)) s_grace = 1.0;
+            else s_grace -= dt;
+            if (s_grace <= 0.0) s_left = {};
+            else left_car = dist(me, inv.call<vise::Vec3>(N::ENTITY::GET_ENTITY_COORDS, s_left, true)) <= kSpeakerHearing;
+        }
+    }
+    const bool heard = g_game_sound && !in_vehicle && (g_custom_speaker_near || (left_car && fm::game_audio_custom_heard(1500)));
     const bool active = ((selected && in_vehicle) || outside || heard) && !g_user_paused && !g_game_paused &&
                         (focused || !g_cfg.pause_unfocused);
     g_engine.set_clock_running(!g_user_paused && !g_game_paused && (focused || !g_cfg.pause_unfocused));
     // Custom tuned near you (your car, or a speaker), whether playing or paused.
     // (A speaker or car radio on Custom within 40 m counts too, before its song is recognized.)
-    g_custom_here = (selected && in_vehicle) || outside || heard || (g_game_sound && g_custom_speaker_near);
+    g_custom_here = (selected && in_vehicle) || outside || left_car || (g_game_sound && g_custom_speaker_near);
     if (g_game_sound) {
         // The DJ silencer only matches the DJ's own recordings, so it needs no dialogue check. It runs
         // whenever Custom is tuned near you, also while your music is paused.
@@ -2805,6 +2825,8 @@ void VISE_CALL on_tick(void*, double dt)
         (k_pause && custom_selected_prev && !g_user_paused))));
     if (active != g_active) {
         g_active = active;
+        logf("custom-radio: music %s (car %d, left car %d, speaker %d, paused %d)", active ? "runs" : "stops",
+             selected && in_vehicle ? 1 : 0, left_car ? 1 : 0, g_custom_speaker_near ? 1 : 0, g_game_paused ? 1 : 0);
         g_engine.set_playing(active);
     }
 

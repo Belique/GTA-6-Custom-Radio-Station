@@ -165,7 +165,7 @@ See the [menu guide](docs/pause-row.md) for editing and the [settings reference]
 
 ### Lyrics
 
-**Appearance → Show lyrics** shows the current synced line of the song playing on Custom at the bottom of the screen (one line). It works for every source Custom plays. Lyrics come from [LRCLIB](https://lrclib.net) and are cached in the `lyrics` folder beside `radio.ini`: the first play of a song needs internet, and a song, ad or stream without synced lyrics shows nothing.
+**Appearance → Show lyrics** (off by default) shows the current synced line of the song playing on Custom at the bottom of the screen (one line). It works for every source Custom plays. Lyrics come from [LRCLIB](https://lrclib.net) and are cached in the `lyrics` folder beside `radio.ini`: the first play of a song needs internet, and a song, ad or stream without synced lyrics shows nothing.
 
 The line is drawn in its own click-through window, so it stays out of the game's own recordings and screenshots. It shows while Custom is the station playing in a vehicle.
 

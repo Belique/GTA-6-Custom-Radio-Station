@@ -156,7 +156,7 @@ struct Config {
     float bar_x = 0.4350f, bar_y = 0.2850f, bar_w = 0.1220f, bar_h = 0.0055f, bar_text = 0.0250f;
     float speaker_bar_x = 0.4350f, speaker_bar_y = 0.2800f;   // the bar under a speaker's menu
     uint32_t bar_color = 0xFD8AB4FF;                  // RRGGBBAA
-    bool lyrics = true;                               // current line at the bottom of the screen (LRCLIB)
+    bool lyrics = false;                              // current line at the bottom of the screen (LRCLIB); off by default
     float lyrics_x = 0.50f, lyrics_y = 0.94f, lyrics_size = 0.021f;
     uint32_t lyrics_color = 0xFFD9A0FF, lyrics_bg = 0x00000000;   // RRGGBBAA
     bool lyrics_shadow = true;
@@ -385,7 +385,7 @@ const char kDefaultIni[] =
     "; note: the music note before the line. track: show 'Title|Artist: ' before it (limits in characters).\n"
     "; offset_ms: positive shows the lyrics later. max_chars: cut longer lines (0 = no limit).\n"
     "; Remove the ; before an option below to change it (restart the game after editing).\n"
-    "lyrics=1\n"
+    "lyrics=0\n"
     ";lyrics_note=1\n"
     ";lyrics_track=0\n"
     ";lyrics_title_chars=20\n"

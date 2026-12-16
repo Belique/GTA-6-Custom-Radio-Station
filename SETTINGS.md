@@ -70,7 +70,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `bar_height` | INI only | `0.0055` | Thickness of the wheel progress bar as a fraction of screen height. |
 | `bar_text` | INI only | `0.0250` | Size of the progress bar's time labels, relative to screen height. |
 | `bar_color` | INI only | `FD8AB4` | Progress fill color: RRGGBB, or RRGGBBAA to include opacity. |
-| `lyrics` | Settings | `1` | Shows the current synced lyric line of the song playing on Custom at the bottom of the screen. Lyrics come from LRCLIB (needs internet); a song or stream without synced lyrics shows nothing. |
+| `lyrics` | Settings | `0` | Shows the current synced lyric line of the song playing on Custom at the bottom of the screen. Lyrics come from LRCLIB (needs internet); a song or stream without synced lyrics shows nothing. |
 | `lyrics_x` | INI only | `0.50` | Horizontal position of the lyric line as a fraction of the window width; 0.5 centres it. |
 | `lyrics_y` | INI only | `0.94` | The top edge of the lyric line as a fraction of the window height. |
 | `lyrics_size` | INI only | `0.021` | Lyric text height as a fraction of the window height. |

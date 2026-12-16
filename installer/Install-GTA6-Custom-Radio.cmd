@@ -34,7 +34,7 @@ exit /b %GTA6CR_EXIT%
 #  - Installs or updates GTA6 Custom Radio (kunaiss/GTA-6-Custom-Radio-Station) from the accompanying ZIP or, for the standalone installer, its latest release.
 #    Your settings (radio.ini), YouTube links, music, logo and cache are never overwritten.
 # Usage: double-click for the menu, drag your runner folder onto this file, or
-#        Install-GTA6-Custom-Radio.cmd /install "<runner folder>" [/skipvise]  |  /uninstall "<runner folder>"  |  /help
+#        Install-GTA6-Custom-Radio.cmd /install "<runner folder>" [/skipvise | /kerosene]  |  /uninstall "<runner folder>"  |  /help
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times faster without the progress bar
@@ -51,10 +51,20 @@ $VISE_ASSET_RE = '^VISE-Runner-Bundle-.*-windows-x64\.zip$'
 $DATA_NAME     = 'gta6-custom-radio'               # the mod's folder in plugins\
 $VERSION_FILE  = '.installed-version'              # written into the mod's folder by this installer
 
-# Runner executables (VISE's list, plus vodka).
+# Runner executables (VISE's list, plus vodka and SHADDER, issue #61).
 $RUNNER_EXES = @('larp.exe', 'larpslop.exe', 'vesper.exe', 'victory.exe', 'foxhound.exe', 'darner.exe',
-                 'oceandrive.exe', 'vodka.exe')
-$LARP_EXES   = @('larp.exe', 'larpslop.exe', 'vodka.exe')
+                 'oceandrive.exe', 'vodka.exe', 'shadder-v4-engine.exe')
+$LARP_EXES   = @('larp.exe', 'larpslop.exe', 'vodka.exe', 'shadder-v4-engine.exe')   # Larp-based, native mouse and keyboard
+# SHADDER (Larp-dilih based) keeps its runner in engine-v4\shadder-v4-engine.exe; later versions may renumber it.
+$RUNNER_EXE_PATTERNS = @('shadder*engine*.exe')
+$Opts = @{ Kerosene = $false }   # Kerosene: also install it through VISE's installer (VISE 0.6.0+, issue #59)
+
+function Test-RunnerExeName([string]$name) {
+    $n = $name.ToLowerInvariant()
+    if ($RUNNER_EXES -contains $n) { return $true }
+    foreach ($pat in $RUNNER_EXE_PATTERNS) { if ($n -like $pat) { return $true } }
+    return $false
+}
 
 $Interactive = ($env:GTA6CR_NONINTERACTIVE -ne '1')
 $ScriptDir   = ([System.IO.Path]::GetFullPath($env:GTA6CR_SCRIPT_DIR)).TrimEnd('\')
@@ -140,6 +150,10 @@ function Get-RunnerExesInDir([string]$dir) {
     foreach ($exe in $RUNNER_EXES) {
         if (Test-Path -LiteralPath (Join-Path $dir $exe) -PathType Leaf) { $found += $exe }
     }
+    foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.exe' -File -ErrorAction SilentlyContinue)) {
+        $n = $f.Name.ToLowerInvariant()
+        if ($found -notcontains $n -and (Test-RunnerExeName $n)) { $found += $n }
+    }
     return ,$found
 }
 
@@ -159,7 +173,9 @@ function Resolve-RunnerDir([string]$raw) {
     if (-not (Test-Path -LiteralPath $p -PathType Container)) { return $null }
     $p = $p.TrimEnd('\')
     if ((Get-RunnerExesInDir $p).Count -gt 0) { return $p }
-    foreach ($sub in @('bin', 'larp\bin', 'runtime\bin', 'target\release', 'target\diag')) {
+    $subs = @('bin', 'larp\bin', 'runtime\bin', 'target\release', 'target\diag')
+    $subs += @(Get-ChildItem -LiteralPath $p -Directory -Filter 'engine-v*' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })   # SHADDER
+    foreach ($sub in $subs) {
         $s = Join-Path $p $sub
         if ((Test-Path -LiteralPath $s -PathType Container) -and (Get-RunnerExesInDir $s).Count -gt 0) {
             Write-Info "Runner found in $sub\ -> using $s"
@@ -179,8 +195,7 @@ function Find-RunnerFolders {
         if (-not $seen.ContainsKey($k)) { $seen[$k] = $true; $list.Add($d.TrimEnd('\')) }
     }
     # 1. Runners that are running right now.
-    foreach ($exe in $RUNNER_EXES) {
-        $name = [System.IO.Path]::GetFileNameWithoutExtension($exe)
+    foreach ($name in @($RUNNER_EXES | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) }) + @('shadder*engine*')) {
         foreach ($proc in @(Get-Process -Name $name -ErrorAction SilentlyContinue)) {
             try { if ($proc.Path) { & $add (Split-Path -Parent $proc.Path) } } catch { }
         }
@@ -201,7 +216,7 @@ function Find-RunnerFolders {
     foreach ($root in $roots) {
         if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
         foreach ($f in @(Get-ChildItem -LiteralPath $root -Filter '*.exe' -File -Recurse -Depth 5 -ErrorAction SilentlyContinue)) {
-            if ($RUNNER_EXES -contains $f.Name.ToLowerInvariant()) { & $add $f.DirectoryName }
+            if (Test-RunnerExeName $f.Name) { & $add $f.DirectoryName }
         }
     }
     return ,$list.ToArray()
@@ -341,7 +356,11 @@ function Select-ViseMode($state, [switch]$SkipVise) {
         if (!$choice) { $choice = $default }
         switch ($choice) {
             '0' { return 'cancel' }
-            '1' { return 'install' }
+            '1' {
+                # VISE 0.6.0+ runs Kerosene (the ViceHook mod menu) next to VISE, so both mods work together.
+                $Opts.Kerosene = Read-YesNo '  Also install Kerosene, the mod menu (F4)? VISE Menu moves to Insert.' $false
+                return 'install'
+            }
             '2' { return 'keep' }
             default { Write-Warn 'Please type 1, 2 or 0.' }
         }
@@ -358,7 +377,7 @@ function Install-Vise([string]$dir, $state) {
         return $false
     }
     $latest = Get-VersionText $rel.tag_name
-    if ($have -and $have -eq $latest) { Write-Ok "VISE $have is up to date"; return $true }
+    if ($have -and $have -eq $latest -and -not $Opts.Kerosene) { Write-Ok "VISE $have is up to date"; return $true }
     $asset = @($rel.assets | Where-Object { $_.name -match $VISE_ASSET_RE } | Select-Object -First 1)
     if ($asset.Count -eq 0) { Write-Err "VISE $latest has no Windows runner bundle to download."; return [bool]$have }
     if ($have) { Write-Info "Updating VISE $have -> $latest" } else { Write-Info "Installing VISE $latest" }
@@ -371,11 +390,14 @@ function Install-Vise([string]$dir, $state) {
     $viseCmd = @(Get-ChildItem -LiteralPath $ex -Filter 'Install-VISE.cmd' -File -Recurse | Select-Object -First 1)
     if ($viseCmd.Count -eq 0) { Write-Err "The VISE download has no Install-VISE.cmd."; return $false }
     Write-Info "Running VISE's own installer"
-    $argLine = '/c ""' + $viseCmd[0].FullName + '" /install "' + $dir + '""'
+    $menu = ''
+    if ($Opts.Kerosene) { $menu = ' --menu kerosene'; Write-Info 'VISE''s installer adds Kerosene (F4) next to VISE Menu (Insert)' }
+    $argLine = '/c ""' + $viseCmd[0].FullName + '" /install "' + $dir + '"' + $menu + '"'
     $p = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList $argLine -Wait -NoNewWindow -PassThru
     if ($p.ExitCode -eq 3) { Write-Err "VISE couldn't install: the game is still running."; return $false }
     if ($p.ExitCode -ne 0) { Write-Err "VISE's installer stopped with code $($p.ExitCode)."; return $false }
     Write-Ok "VISE $latest installed"
+    if ($Opts.Kerosene) { Write-Ok 'Kerosene installed: F4 opens it, Insert opens VISE Menu' }
     return $true
 }
 
@@ -715,6 +737,7 @@ function Show-Usage {
     Write-Host '  Install-GTA6-Custom-Radio.cmd "<runner folder>"        install / update into that folder'
     Write-Host '  Install-GTA6-Custom-Radio.cmd /install "<runner folder>"    install/update the mod and VISE without questions'
     Write-Host '  Install-GTA6-Custom-Radio.cmd /install "<runner folder>" /skipvise    radio only, leave VISE unchanged'
+    Write-Host '  Install-GTA6-Custom-Radio.cmd /install "<runner folder>" /kerosene    also install Kerosene with VISE (VISE 0.6.0+)'
     Write-Host '  Install-GTA6-Custom-Radio.cmd /uninstall "<runner folder>"  remove the mod (keeps your music and settings)'
     Write-Host 'Exit codes: 0 = OK, 1 = error, 3 = the game is running, 4 = nothing to uninstall'
 }
@@ -727,7 +750,7 @@ $arg2 = if ($env:GTA6CR_ARG2) { $env:GTA6CR_ARG2.Trim() } else { '' }
 
 try {
     $arg3 = $env:GTA6CR_ARG3
-    if ($env:GTA6CR_ARG4 -or ($arg3 -and ($arg1 -notmatch '^(/|--?)install$' -or $arg3 -ne '/skipvise'))) {
+    if ($env:GTA6CR_ARG4 -or ($arg3 -and ($arg1 -notmatch '^(/|--?)install$' -or $arg3 -notin '/skipvise','/kerosene'))) {
         Show-Usage; exit 1
     }
     if ($arg1 -ne '') {
@@ -735,6 +758,7 @@ try {
             '^(/|--?)install$' {
                 if (!$arg2 -or $arg2.StartsWith('/')) { Show-Usage; exit 1 }
                 $Interactive = $false
+                $Opts.Kerosene = ($arg3 -eq '/kerosene')
                 exit (Invoke-Install $arg2 -SkipVise:($arg3 -eq '/skipvise'))
             }
             '^(/|--?)uninstall$' { if ($arg2 -eq '') { Show-Usage; exit 1 }; exit (Invoke-Uninstall $arg2) }

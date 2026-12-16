@@ -180,6 +180,8 @@ VISE loads the mod. On standalone runners, the **second prompt** lets you choose
 | **2 · Custom Radio only** | Installs the radio without changing VISE, its settings or input plugins. Choose this to keep a working version. |
 | **0 · Cancel** | Stops before changing files. |
 
+After **1**, setup asks whether to **also install Kerosene**, the mod menu (VISE 0.6.0 and newer run it next to VISE). Say yes to use Kerosene and Custom Radio together: Kerosene opens with **F4** and VISE Menu moves to **Insert**.
+
 **Enter** chooses 2 if the installer finds any signs of VISE, even an incomplete installation. Otherwise it chooses 1. If you see **No complete VISE install detected**, choose **1** to install VISE unless your runner provides its own compatible loader.
 
 Custom Radio has been tested with **VISE 0.4.0 and 0.5.0**. If either is already working, choose **2** to update just the radio. Other versions may work. If setup reports an incompatible interface, the radio won't load with that version.
@@ -192,13 +194,16 @@ Replace `C:\Games\Larp` with your runner folder. The first command requests both
 ```bat
 Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp"
 Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp" /skipvise
+Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp" /kerosene
 ```
+
+The third also installs Kerosene with VISE.
 
 </details>
 
 ### Runner compatibility
 
-Windows is the tested platform. The installer recognizes `larp.exe` (including CNF-Larp), `larpslop.exe`, `vodka.exe`, `vesper.exe`, `victory.exe`, `foxhound.exe`, `darner.exe` and `oceandrive.exe`. Detection doesn't guarantee every build works. On Nerr, check for an existing input loader before agreeing to replace it.
+Windows is the tested platform. The installer recognizes `larp.exe` (including CNF-Larp), `larpslop.exe`, `vodka.exe`, `vesper.exe`, `victory.exe`, `foxhound.exe`, `darner.exe`, `oceandrive.exe` and SHADDER (`engine-v4\shadder-v4-engine.exe`; pick the SHADDER folder or `engine-v4`). Detection doesn't guarantee every build works. On Nerr, check for an existing input loader before agreeing to replace it.
 
 ### Frontier
 

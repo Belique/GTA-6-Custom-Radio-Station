@@ -2800,13 +2800,18 @@ void VISE_CALL on_tick(void*, double dt)
             else left_car = dist(me, inv.call<vise::Vec3>(N::ENTITY::GET_ENTITY_COORDS, s_left, true)) <= kSpeakerHearing;
         }
     }
-    const bool heard = g_game_sound && !in_vehicle && (g_custom_speaker_near || (left_car && fm::game_audio_custom_heard(1500)));
+    // With the world mix on, cars and places can play Custom too (not every one is a radio object the scan
+    // sees), so Custom's song heard nearby keeps counting there. With it off, only your own radios do (#53).
+    const bool world_mix_on = g_cfg.world_genre != "none" && (g_cfg.world_genre != "any" ||
+        g_cfg.world_share > 0 || g_cfg.car_share > 0 || g_cfg.place_share > 0);
+    const bool heard = g_game_sound && !in_vehicle &&
+        (g_custom_speaker_near || ((left_car || world_mix_on) && fm::game_audio_custom_heard(1500)));
     const bool active = ((selected && in_vehicle) || outside || heard) && !g_user_paused && !g_game_paused &&
                         (focused || !g_cfg.pause_unfocused);
     g_engine.set_clock_running(!g_user_paused && !g_game_paused && (focused || !g_cfg.pause_unfocused));
     // Custom tuned near you (your car, or a speaker), whether playing or paused.
     // (A speaker or car radio on Custom within 40 m counts too, before its song is recognized.)
-    g_custom_here = (selected && in_vehicle) || outside || left_car || (g_game_sound && g_custom_speaker_near);
+    g_custom_here = (selected && in_vehicle) || outside || left_car || heard || (g_game_sound && g_custom_speaker_near);
     if (g_game_sound) {
         // The DJ silencer only matches the DJ's own recordings, so it needs no dialogue check. It runs
         // whenever Custom is tuned near you, also while your music is paused.

@@ -787,15 +787,34 @@ bool file_installed(const wchar_t *env_var, const wchar_t *relative)
     const DWORD attrs = GetFileAttributesW((std::wstring(base) + L"\\" + relative).c_str());
     return attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
+
+// A Microsoft Store app: its per-user data folder %LOCALAPPDATA%\Packages\<family>_<publisher id> is made
+// on install. The Store's Spotify registers no spotify: command and has no %APPDATA% exe (issue #62).
+bool store_package_installed(const wchar_t *family_prefix)
+{
+    wchar_t base[MAX_PATH]{};
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return false;
+    WIN32_FIND_DATAW fd;
+    const HANDLE h = FindFirstFileW((std::wstring(base) + L"\\Packages\\" + family_prefix + L"_*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool found = false;
+    do found = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0; while (!found && FindNextFileW(h, &fd));
+    FindClose(h);
+    return found;
+}
 } // namespace
 
 bool streaming_app_installed(int target)
 {
     if (g_app_installed_probe) return g_app_installed_probe(target);
-    // Both apps register their URL protocol on install; the known install folders are a fallback
-    // (Store builds keep their files elsewhere but still register the protocol).
-    if (target == 1) return protocol_registered(L"spotify") || file_installed(L"APPDATA", L"Spotify\\Spotify.exe");
-    if (target == 3) return protocol_registered(L"tidal") || file_installed(L"LOCALAPPDATA", L"TIDAL\\TIDAL.exe");
+    // The desktop installers register their URL protocol; their install folders and the Microsoft Store
+    // packages (Spotify's SpotifyAB.SpotifyMusic, TIDAL's WiMPMusic) are checked too.
+    if (target == 1)
+        return protocol_registered(L"spotify") || file_installed(L"APPDATA", L"Spotify\\Spotify.exe") ||
+               store_package_installed(L"SpotifyAB.SpotifyMusic");
+    if (target == 3)
+        return protocol_registered(L"tidal") || file_installed(L"LOCALAPPDATA", L"TIDAL\\TIDAL.exe") ||
+               store_package_installed(L"WiMPMusic.27241E05630EA");
     return false;
 }
 

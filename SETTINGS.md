@@ -70,6 +70,22 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `bar_height` | INI only | `0.0055` | Thickness of the wheel progress bar as a fraction of screen height. |
 | `bar_text` | INI only | `0.0250` | Size of the progress bar's time labels, relative to screen height. |
 | `bar_color` | INI only | `FD8AB4` | Progress fill color: RRGGBB, or RRGGBBAA to include opacity. |
+| `lyrics` | Settings | `1` | Shows the current synced lyric line of the song playing on Custom at the bottom of the screen. Lyrics come from LRCLIB (needs internet); a song or stream without synced lyrics shows nothing. |
+| `lyrics_x` | INI only | `0.50` | Horizontal position of the lyric line as a fraction of the window width; 0.5 centres it. |
+| `lyrics_y` | INI only | `0.94` | The top edge of the lyric line as a fraction of the window height. |
+| `lyrics_size` | INI only | `0.021` | Lyric text height as a fraction of the window height. |
+| `lyrics_color` | INI only | `FFD9A0` | Lyric text color: RRGGBB, or RRGGBBAA to include opacity. |
+| `lyrics_bg` | INI only | `00000000` | Background bar color: RRGGBB or RRGGBBAA. An alpha of 00 draws no bar. |
+| `lyrics_shadow` | INI only | `1` | Draws a dark drop shadow behind the lyric text. |
+| `lyrics_italic` | INI only | `1` | Slants the lyric text. |
+| `lyrics_weight` | INI only | `400` | Lyric font thickness, 100 (thin) to 900 (heavy). |
+| `lyrics_note` | INI only | `1` | Shows a music note before the lyric line. |
+| `lyrics_track` | INI only | `0` | Shows `Title|Artist: ` before the lyric line. |
+| `lyrics_title_chars` | INI only | `20` | Longest title in that prefix, in characters; 0 = no limit. |
+| `lyrics_artist_chars` | INI only | `16` | Longest artist in that prefix, in characters; 0 = no limit. |
+| `lyrics_font` | INI only | empty | Font face name. Empty uses Segoe UI for Latin text and Microsoft YaHei UI for other scripts. |
+| `lyrics_offset_ms` | INI only | `0` | Moves the line earlier (negative) or later (positive), in milliseconds, for players that report their position late. |
+| `lyrics_max_chars` | INI only | `90` | Longest lyric line in characters, with an ellipsis when cut; 0 = no limit. |
 | `show_controls` | Settings | `1` | Shows animated keyboard, PlayStation or Xbox icons on the wheel and supported speaker screens. It does not hide Settings guidance. Lists only the active preset's device; with `controls_preset=auto` it switches to the device you used last. Held actions show their time, such as **(hold 4s)**. |
 | `vol_bar_height` | INI only | `0.085` | Height of the wheel volume indicator relative to screen height. |
 | `vol_bar_seconds` | INI only | `2` | After a volume change the bar stays on the open wheel for 0-10 seconds, then fades over half a second. Zero starts the fade immediately. |

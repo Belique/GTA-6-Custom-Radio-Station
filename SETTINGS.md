@@ -124,7 +124,7 @@ The `keyboard` keys fit a 60% keyboard (no Pause, Home, End, Page or arrow keys)
 
 `auto` has the `keyboard` column and the controller column at the same time. Xbox and DualSense use the same physical buttons, so `auto` works with either; the names on screen follow the controller you pressed last.
 
-When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times under **Controls → Controller - Radio wheel** (`source_hold_seconds`, `pause_hold_seconds`: 0 to 10 seconds, half-second slider steps, 0 acts on press); they apply with any preset, and the controls box shows them, for example **Next source (hold 4s)**. They work the same in a car and on foot, with headphones or a speaker's radio screen.
+When a button has both a tap and a hold, the song changes when you let go, so a hold never also skips the song. Change the hold times under **Controls → Controller - Radio wheel** (`source_hold_seconds`, `pause_hold_seconds`, `repeat_hold_seconds`: 0 to 10 seconds, half-second slider steps, 0 acts on press); they apply with any preset, and the controls box shows them, for example **Next source (hold 4s)**. They work the same in a car and on foot, with headphones or a speaker's radio screen.
 
 Seeking with the triggers is built in and works the same in every preset. The controller presets leave the shortcuts for when the wheel is closed unassigned, because those would fire while you drive. Keyboard song, volume, source and pause keys work without the wheel, as described below. The preset doesn't change **Controller icons**: choose PlayStation there if your DualSense appears as an Xbox controller.
 
@@ -148,13 +148,13 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `pad_vol_up` | Advanced | Unassigned | Raises Custom volume by five points without opening the wheel. |
 | `pad_vol_down` | Advanced | Unassigned | Lowers Custom volume by five points without opening the wheel. |
 | `pad_shuffle` | Advanced | Unassigned | Temporarily toggles shuffle; asks Spotify to change shuffle if selected. |
-| `pad_repeat` | Advanced | Unassigned | Repeats the song playing, or stops repeating it, at any time, e.g. `LB+DOWN`. |
-| `pad_wheel_hold_repeat` | Settings | `RS` (R3) | Hold on the open wheel (for `pause_hold_seconds`) to repeat the song playing; hold again to stop. If play / pause is on the same button, a tap plays / pauses and a hold repeats. The Xbox, PlayStation and Automatic presets set it to `X` / `SQUARE`, apart from play / pause on R3. |
+| `pad_repeat` | Advanced | Unassigned | Repeats the song playing, or stops repeating it, at any time, e.g. `LB+DOWN`. Only used with `controls_preset=custom`; every other preset ignores it. On the same button as `pad_wheel_hold_repeat` (e.g. both `SQUARE`), a press repeats with the wheel closed and the hold does it on the open wheel, so one press never toggles twice. |
+| `pad_wheel_hold_repeat` | Settings | `RS` (R3) | Hold on the open wheel (for `repeat_hold_seconds`) to repeat the song playing; hold again to stop. If play / pause is on the same button, a press shorter than `repeat_hold_seconds` plays / pauses and the full hold repeats. The Xbox, PlayStation and Automatic presets set it to `X` / `SQUARE`, apart from play / pause on R3. |
 | `scrub_step_seconds` | Controls → Radio wheel | `5` | On the Custom wheel or speaker screen, use R2/RT to fast-forward or L2/LT to rewind. Full presses move 1 to 20 seconds per step; a light press moves one second. Hold to repeat. |
 | `key_scrub_fwd` | Settings | `O` | Hold to seek forward in one-second steps with the Custom radio wheel or speaker screen open. |
 | `key_scrub_back` | Settings | `U` | Hold to seek backward in one-second steps with the Custom radio wheel or speaker screen open. |
 | `key_shuffle` | Settings | Unassigned | Temporarily toggles shuffle; asks Spotify to change shuffle if selected. |
-| `key_repeat` | Advanced | Unassigned | Repeats the song playing, or stops repeating it. The Keyboard and Automatic presets set it to `[`. |
+| `key_repeat` | Advanced | Unassigned | Repeats the song playing, or stops repeating it. The Keyboard and Automatic presets set it to `[`; the Xbox and PlayStation presets leave it unassigned. |
 | `wheel_volume` | Settings | `1` | Use the volume buttons on the car wheel or a supported speaker screen. Custom and built-in stations have separate levels. Both levels save automatically and persist after restart. The optional anytime shortcuts are independent. |
 | `button_names` | Settings | `auto` | Controls labels in Settings, the radio wheel and supported speaker screens. Automatic follows the controller you pressed last and switches as soon as you use the other one; forcing a style does not change bindings. |
 | `pad_wheel_vol_up` | Settings | `Y` | Raises the current station's volume on the wheel or a supported speaker screen. |
@@ -166,6 +166,7 @@ If the game is set to open the radio wheel with a single **press** of D-pad Left
 | `pad_wheel_hold_next_source` | Settings | Unassigned | Hold on the wheel or speaker screen for the next source. Can share a button with `pad_wheel_next_track`: a tap then skips the song on release. |
 | `pad_wheel_hold_prev_source` | Settings | Unassigned | Hold on the wheel or speaker screen for the previous source. Can share a button with `pad_wheel_prev_track`. |
 | `pause_hold_seconds` | Settings | `2` | How long to hold `pad_wheel_pause`, 0-10 seconds. 0 acts on press. |
+| `repeat_hold_seconds` | Settings | `2` | How long to hold `pad_wheel_hold_repeat`, 0-10 seconds. 0 acts on press. Separate from play / pause, so each can have its own time. |
 | `source_hold_seconds` | Settings | `4` | How long to hold the source hold buttons, 0-10 seconds. 0 acts on press, and a song tap on the same button never fires. |
 | `pad_wheel_source` | Settings | `X` | Switches Custom's source from the wheel or a supported speaker. |
 | `pad_next_source` | Advanced | Unassigned | Cycles forward through Custom's available music sources. |

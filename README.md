@@ -286,7 +286,7 @@ To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 ## Known limitations
 
 - The radio indexes target GTA VI **1.0.2.1**. Other game revisions may not work.
-- [Linux and Proton support](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/issues/33) is incomplete. Spotify, YouTube and switching apps can behave differently.
+- [Linux and Proton support](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/issues/33) is incomplete. Spotify needs [a small program running next to the game](package/plugins/gta6-custom-radio/linux-bridge/README.txt). YouTube and switching apps can behave differently.
 - Some players report [brief cuts](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/issues/30) or crackling. We're investigating.
 - You may hear a moment of the original song before Custom takes over. Nearby Back Country radios can lose DJ lines or swap audio with Custom when both play the same recording.
 - Linked music folders support playback but not in-game removal.

@@ -5,6 +5,7 @@
 #include <wrl/client.h>
 #include "apple_music.hpp"
 #include "spotify_capture.hpp"
+#include "linux_bridge.hpp"
 
 #include <windows.h>
 #include <audiopolicy.h>
@@ -244,8 +245,84 @@ void queue(LONG c)
     g_cmds.push_back(c);
 }
 
+// Under Wine: hand the wishes to the Linux bridge and take the player's state from it, in place of
+// Windows' media controls. Returns when the controller is told to quit.
+void run_linux_bridge()
+{
+    BridgeFile file;
+    auto* c = static_cast<BridgeControl*>(file.open(L"control.bin", sizeof(BridgeControl)));
+    if (!c) {
+        L("spotify: couldn't open the file shared with the Linux bridge (%lu)", GetLastError());
+        return;
+    }
+    c->want_play = 0;
+    c->activation = 0;
+    c->seek_total_ms = 0;
+    c->volume = 0.f;
+    c->cmd_w = 0;
+    c->closing = 0;
+    c->magic = kBridgeMagic;
+    MemoryBarrier();
+    c->session = static_cast<uint32_t>(GetTickCount64()) | 1u;
+    L("spotify: running on Linux: Spotify is steered through the bridge");
+    uint32_t beat = c->bridge_beat;
+    ULONGLONG beat_at = 0;
+    int told = -1;   // last thing said about the bridge: 1 here, 0 gone
+    int chosen = 0;
+    uint32_t old_state = 0;   // state_seq when Spotify was chosen: until it moves on, the file tells the past
+    while (!g_quit) {
+        Sleep(20);
+        const ULONGLONG now = GetTickCount64();
+        c->game_beat = c->game_beat + 1;
+        c->volume = g_volume.load();
+        c->activation = g_selection.current();
+        c->want_play = g_want_play.load() ? 1u : 0u;
+        if (const int ms = g_seek_ms.exchange(0)) c->seek_total_ms += ms;
+        if (c->bridge_beat != beat) { beat = c->bridge_beat; beat_at = now; }
+        const bool here = beat_at && now - beat_at < kBridgeStaleMs;
+        if (here != (told == 1) && (here || now - beat_at > 5000)) {
+            told = here ? 1 : 0;
+            L(here ? "spotify: the Linux bridge answers" : "spotify: the Linux bridge isn't running, so Spotify can't be used");
+        }
+        const int target = SpotifySelection::target(g_selection.current());
+        std::lock_guard<std::mutex> lk(g_mu);
+        while (!g_cmds.empty()) {
+            c->cmds[c->cmd_w % 16] = static_cast<uint32_t>(g_cmds.front());
+            g_cmds.pop_front();
+            MemoryBarrier();
+            c->cmd_w = c->cmd_w + 1;
+        }
+        if (target != chosen) { chosen = target; old_state = c->state_seq; }
+        if (!here || target != 1) {
+            g_state = SpotifyState{};
+            g_state.target = target;
+            continue;
+        }
+        const uint32_t a = c->state_seq;
+        if (a == old_state) { g_state = SpotifyState{}; continue; }   // a moment without an answer is not "Spotify is closed"
+        MemoryBarrier();
+        if (a & 1) continue;
+        SpotifyState st;
+        st.target = 1;
+        st.found = c->found != 0;
+        st.playing = c->playing != 0;
+        st.desktop_app = true;
+        st.song_id = c->song_id;
+        st.repeat = c->repeating != 0;
+        st.pos_s = c->pos_s;
+        st.len_s = c->len_s;
+        st.title.assign(c->title, strnlen(c->title, sizeof c->title - 1));
+        st.artist.assign(c->artist, strnlen(c->artist, sizeof c->artist - 1));
+        MemoryBarrier();
+        if (c->state_seq == a) g_state = std::move(st);
+    }
+    c->want_play = 0;
+    c->closing = 1;
+}
+
 void run()
 {
+    if (under_wine()) { run_linux_bridge(); return; }
     apple_music_init(g_log);
     GlobalSystemMediaTransportControlsSessionManager mgr{nullptr};
     try {
@@ -791,6 +868,7 @@ bool file_installed(const wchar_t *env_var, const wchar_t *relative)
 
 bool streaming_app_installed(int target)
 {
+    if (target == 1 && !g_app_installed_probe && under_wine()) return true;   // a Linux app: only the bridge can see it
     if (g_app_installed_probe) return g_app_installed_probe(target);
     // Both apps register their URL protocol on install; the known install folders are a fallback
     // (Store builds keep their files elsewhere but still register the protocol).

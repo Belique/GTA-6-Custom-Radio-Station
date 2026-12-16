@@ -182,8 +182,11 @@ static int check_native_radio(){
     n.tab(3);
     REQUIRE(change("station_name") && n.typing() && n.input("Draft"));
     REQUIRE(row("cancel").enabled && row("save").enabled);
-    REQUIRE(ix("picker")==n.items().size() && ix("append")==n.items().size());
     REQUIRE(row("save").label=="Save: Draft");
+    // A controller types the name with the character picker (24 = 'X').
+    REQUIRE(ix("picker")<n.items().size() && ix("append")<n.items().size() && ix("clear")<n.items().size());
+    REQUIRE(change("picker",24) && change("append") && row("save").label=="Save: DraftX");
+    REQUIRE(change("picker",n.items().at(ix("picker")).maximum) && change("append") && row("save").label=="Save: Draft");
     {
         NativeEditorInput input;
         auto sample=[&](uint64_t time,int key=0){

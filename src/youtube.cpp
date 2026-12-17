@@ -185,10 +185,29 @@ bool run(const std::wstring& cmd, std::string& out, DWORD timeout_ms, DWORD* cod
     return true;
 }
 
+// YouTube's titles in the language of Windows: without it YouTube answers in English and shows a translated
+// title where the uploader gave one, so German videos came with English titles (issue #81).
+std::wstring youtube_lang_arg()
+{
+    static const std::wstring arg = [] {
+        wchar_t name[LOCALE_NAME_MAX_LENGTH] = {};
+        if (!LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), name, LOCALE_NAME_MAX_LENGTH, 0))
+            return std::wstring();
+        std::wstring tag = name;   // "de-DE", "zh-TW", ...
+        std::wstring lang = tag.substr(0, tag.find(L'-'));
+        if (lang == L"zh") lang = (tag == L"zh-TW" || tag == L"zh-HK" || tag == L"zh-MO") ? L"zh-Hant" : L"zh-Hans";
+        if (lang.empty() || lang == L"en" || lang.size() > 8 ||
+            lang.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzHantHans-") != std::wstring::npos)
+            return std::wstring();   // English is YouTube's default anyway
+        return L" --extractor-args " + q(L"youtube:lang=" + lang);
+    }();
+    return arg;
+}
+
 std::wstring ytdlp_cmd(const std::wstring& args)
 {
     return q(g_tools + L"\\yt-dlp.exe") + L" --no-config --no-warnings --js-runtimes " +
-           q(L"deno:" + g_tools + L"\\deno.exe") + L" --ffmpeg-location " + q(g_tools) + L" " + args;
+           q(L"deno:" + g_tools + L"\\deno.exe") + L" --ffmpeg-location " + q(g_tools) + youtube_lang_arg() + L" " + args;
 }
 
 // ---- downloads ------------------------------------------------------------------------------

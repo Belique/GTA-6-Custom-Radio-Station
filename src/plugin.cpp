@@ -1219,9 +1219,25 @@ uint32_t g_np_station = 0;             // the station the card last followed (0 
 unsigned long long g_np_src_ms = 0;    // Custom's music source was just switched: card for its song
 unsigned g_np_src_seq = 0;             // the song text's change counter at that moment
 
+// Accents as single characters (NFC): many YouTube titles write "ä" as "a" plus a combining mark, which the game's
+// wheel font joins but the overlay's fonts can't draw, so the card showed broken umlauts (issue #81).
+std::string nfc(const std::string& t)
+{
+    if (std::all_of(t.begin(), t.end(), [](unsigned char c) { return c < 0x80; })) return t;
+    const std::wstring w = widen(t);
+    const int n = NormalizeString(NormalizationC, w.c_str(), (int)w.size(), nullptr, 0);
+    if (n <= 0) return t;
+    std::wstring out((size_t)n, L'\0');
+    const int m = NormalizeString(NormalizationC, w.c_str(), (int)w.size(), out.data(), n);
+    if (m <= 0) return t;
+    out.resize((size_t)m);
+    return narrow(out);
+}
+
 // At most 48 characters (UTF-8), "..." when cut.
 std::string np_cut(std::string t)
 {
+    t = nfc(t);
     size_t chars = 0, i = 0;
     for (; i < t.size(); ++i) {
         if (((unsigned char)t[i] & 0xC0) == 0x80) continue;
@@ -2990,8 +3006,8 @@ void VISE_CALL on_tick(void*, double dt)
         o.np_artist = g_np_artist;
         o.np_ms = g_cfg.now_playing ? g_np_card_ms : 0;
         if (car_music && g_custom_live && !same_car) {
-            o.np_title = g_np_title = np.title.empty() ? np.text : np.title;
-            o.np_artist = g_np_artist = np.artist;
+            o.np_title = g_np_title = np_cut(np.title.empty() ? np.text : np.title);
+            o.np_artist = g_np_artist = np_cut(np.artist);
             if (g_cfg.now_playing) o.np_ms = g_np_card_ms = GetTickCount64();
         }
         o.np_hold_s = g_cfg.now_playing_seconds;

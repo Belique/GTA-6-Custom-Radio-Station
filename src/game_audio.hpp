@@ -50,6 +50,10 @@ long long game_feed_depth();
 long long game_feed_hand_depth();
 // The feed is a live source (Spotify recorded as it plays): the game reads it further behind.
 void game_feed_set_live(bool on);
+// How loud the next moment of your music on Custom is against the 3 s before it: 0 = silent, 1 = the same.
+float game_feed_ahead();
+// Custom's hidden song was just made to jump: its new stream stays silent until it is recognized.
+void game_audio_song_sent();
 // Custom is heard right now (your car on Custom, or a speaker near you): its DJ voice is silenced.
 void game_audio_set_custom_playing(bool on);
 // True if a Custom stream got your music within the last `ms` milliseconds.

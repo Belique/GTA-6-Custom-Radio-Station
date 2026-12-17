@@ -1895,6 +1895,26 @@ constexpr uint32_t kRadioOffHash = 0x077E9145u;   // joaat("OFF"), per VISE RE d
 
 bool same(const vise::NativeHandle& a, const vise::NativeHandle& b) { return a.lo == b.lo && a.hi == b.hi; }
 
+// Custom plays your music in place of a hidden song of the game's. When that song ends, the game leaves 0.3 to 0.8 s
+// without any sound before the next one: a hole in the middle of your music. So it never ends: it is taken back, which
+// costs about 0.1 s, in a moment when your music is quiet (between two of your songs, most of the time).
+void hold_hidden_song(const vise::game::NativeInvoker& inv, double dt)
+{
+    constexpr float kBackTo = 10.f;   // seconds into it: from its very start it takes 0.3 s until game_audio recognises it
+    static double s_wait = 0.0;
+    if (!g_custom_live || (s_wait -= dt) > 0.0) return;
+    s_wait = 0.05;
+    const float len = inv.call<float>(N::AUDIO::_GET_CURRENT_TRACK_DURATION, fm::kCustomHash);
+    const float left = inv.call<float>(N::AUDIO::_GET_CURRENT_TRACK_TIME_REMAINING, fm::kCustomHash);
+    const float done = len - left;
+    if (len < 60.f || left <= 0.f || done < 30.f) return;
+    // The closer the end, the less quiet the moment has to be.
+    if (left > 4.f && fm::game_feed_ahead() > (left > 60.f ? 0.02f : left > 30.f ? 0.15f : left > 12.f ? 0.35f : 0.5f)) return;
+    inv.call<bool>(N::AUDIO::_SKIP_RADIO_STATION_FORWARD, fm::kCustomHash, kBackTo - done);
+    fm::game_audio_song_sent();
+    s_wait = 10.0;
+}
+
 void set_vehicle_radio_volume(const vise::game::NativeInvoker& inv, const vise::NativeHandle& veh, float v)
 {
     if (!veh.valid()) return;
@@ -2922,6 +2942,7 @@ void VISE_CALL on_tick(void*, double dt)
         fm::game_audio_set_lengths(inv.call<float>(N::AUDIO::_GET_CURRENT_TRACK_DURATION, fm::kCustomHash), lens, n);
         fm::game_audio_set_custom_left(inv.call<float>(N::AUDIO::_GET_CURRENT_TRACK_TIME_REMAINING, fm::kCustomHash));
         g_engine.set_game_feed(true);
+        if (!g_cfg.long_show) hold_hidden_song(inv, dt);   // the long show (PR #82) rarely ends: nothing to take back
         // Custom: songs only, no DJ or ads (the copied station has its own). Repeated in case the game resets it.
         if ((g_music_only_timer -= dt) <= 0.0) {
             g_music_only_timer = 5.0;

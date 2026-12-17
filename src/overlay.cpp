@@ -826,7 +826,10 @@ void install_size_watch()
     if (SUCCEEDED(hr) && sc) {
         void** vt = *reinterpret_cast<void***>(sc);
         DWORD old = 0;
-        if (VirtualProtect(&vt[8], sizeof(void*), PAGE_EXECUTE_READWRITE, &old)) {
+        if (vt[8] == reinterpret_cast<void*>(&size_present)) {
+            // Already watching. Taking our own hook as the "previous" Present would make it call itself
+            // every frame: a stack overflow at the first frame (issue #86).
+        } else if (VirtualProtect(&vt[8], sizeof(void*), PAGE_EXECUTE_READWRITE, &old)) {
             g_prev_present = reinterpret_cast<PresentFn>(vt[8]);
             InterlockedExchangePointer(&vt[8], reinterpret_cast<void*>(&size_present));
             VirtualProtect(&vt[8], sizeof(void*), old, &old);
@@ -1072,6 +1075,13 @@ bool bridge_draw(const fm::UiBridge* b)
 
 } // namespace
 
+// One watch for the whole plugin: VISE's HUD and vise-luau's bridge can both ask for it (issue #86).
+void install_size_watch_once()
+{
+    static std::atomic<bool> started{false};
+    if (!started.exchange(true)) std::thread(install_size_watch).detach();
+}
+
 void gta6cr_uninstall_size_watch()
 {
     // Only take the hook out if nothing has replaced it since (VISE puts its own entry back itself).
@@ -1096,8 +1106,7 @@ extern "C" __declspec(dllexport) int __cdecl vise_luau_set_ui_bridge(const fm::U
         fm::g_reload_fonts=true;
         fm::g_bridge_frame_ms=0;
         if (fm::g_log) fm::g_log("radio HUD: VISE overlay %s", bridge ? "bound" : "cleared");
-        static std::atomic<bool> watching{false};
-        if (bridge && !watching.exchange(true)) std::thread(install_size_watch).detach();
+        if (bridge) install_size_watch_once();
     }
     fm::SetBridgeFn sets[8];
     fm::DispatchFn disps[8];
@@ -1180,8 +1189,7 @@ const UiBridge* core_bridge()
     g_bridge = &g_core_bridge;
     g_reload_fonts = true;
     if (g_log) g_log("radio HUD: VISE overlay bound (HUD callback)");
-    static std::atomic<bool> watching{false};
-    if (!watching.exchange(true)) std::thread(install_size_watch).detach();
+    install_size_watch_once();
     return &g_core_bridge;
 }
 

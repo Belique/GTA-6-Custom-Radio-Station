@@ -243,6 +243,10 @@ VISE loads the mod. On standalone runners, the **second prompt** lets you choose
 | **2 · Custom Radio only** | Installs the radio without changing VISE, its settings or input plugins. Choose this to keep a working version. |
 | **0 · Cancel** | Stops before changing files. |
 
+After **1**, setup asks whether to **also install Kerosene**, the mod menu. The answer is **no** unless you type **y**. Say yes to use Kerosene and Custom Radio together: VISE installs Kerosene and runs it itself, so you start the game the usual way and both load. Kerosene opens with **F4** and VISE Menu with **Insert**.
+
+> **Already installed Kerosene with its own installer?** It replaces VISE's loader (`xinput1_4.dll`) with ViceHook's, so VISE and Custom Radio stop loading. Run this installer again: it notices, offers to put VISE's loader back (Kerosene's installer keeps it in `Kerosene-backup`), and can install Kerosene through VISE instead.
+
 **Enter** chooses 2 if the installer finds any signs of VISE, even an incomplete installation. Otherwise it chooses 1. If you see **No complete VISE install detected**, choose **1** to install VISE unless your runner provides its own compatible loader.
 
 Custom Radio is built for the newest VISE (**0.7.1**) and has been tested with **VISE 0.4.0, 0.5.0, 0.5.2, 0.6.2 and 0.7.1**. If one of these is already working, choose **2** to update just the radio. Other versions may work. If setup reports an incompatible interface, the radio won't load with that version.
@@ -255,7 +259,10 @@ Replace `C:\Games\Larp` with your runner folder. The first command requests both
 ```bat
 Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp"
 Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp" /skipvise
+Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp" /kerosene
 ```
+
+The third also installs Kerosene through VISE.
 
 </details>
 

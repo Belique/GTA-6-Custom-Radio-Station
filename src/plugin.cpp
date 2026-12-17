@@ -2299,7 +2299,20 @@ void VISE_CALL on_tick(void*, double dt)
     vise::NativeHandle veh{};
     const auto ped = inv.call<vise::NativeHandle>(N::PLAYER::PLAYER_PED_ID);
     if (ped.valid()) veh = inv.call<vise::NativeHandle>(N::PED::GET_VEHICLE_PED_IS_USING, ped, false);
-    const bool in_vehicle = veh.valid();
+    // A bicycle has no radio: on one you hear what you heard on foot (headphones, speakers), and the radio wheel
+    // works as it does on foot. Counting it as a car stopped Custom on a BMX with headphones on (#87, #85).
+    static vise::NativeHandle s_bike_checked{};
+    static bool s_bike = false;
+    if (veh.valid() && !same(veh, s_bike_checked)) {
+        s_bike_checked = veh;
+        const auto model = inv.call<uint32_t>(N::ENTITY::GET_ENTITY_MODEL, veh);
+        s_bike = model && inv.call<bool>(N::VEHICLE::IS_THIS_MODEL_A_BICYCLE, model);
+        if (s_bike) logf("custom-radio: on a bicycle (no radio of its own): Custom plays as on foot");
+    } else if (!veh.valid()) {
+        s_bike_checked = {};
+        s_bike = false;
+    }
+    const bool in_vehicle = veh.valid() && !s_bike;
 
     // Input.
     // Only the pause sidebar can enter Custom Radio Settings. The game

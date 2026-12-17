@@ -5,6 +5,7 @@
 #include "../src/menu_surface_host.hpp"
 #include "../src/menu_desktop.inc"
 #include "../src/menu_capture.inc"
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>

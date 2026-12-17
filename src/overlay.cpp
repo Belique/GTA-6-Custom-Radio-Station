@@ -912,10 +912,19 @@ bool bridge_draw(const fm::UiBridge* b)
     }
     if (!song && vol_k <= 0 && src_k <= 0 && !ctl && np_k <= 0) return true;
 
-    // VISE's overlay draws in the swap chain's pixels (see install_size_watch); the window when unknown.
+    // The size VISE's overlay draws at: VISE says so itself (0.6+). Before, the swap chain's size was used, but on
+    // runners that render the game larger than its window (a 4K picture in a 1440p window) VISE draws at the
+    // window's size, so everything on the right half was off screen (issues #66 and #90). Older VISE: the swap
+    // chain's pixels (see install_size_watch), or the window when unknown.
     g_sc_game = g_bridge_game;
     float sw = (float)rc.right, sh = (float)rc.bottom;
-    if (GetTickCount64() - g_sc_ms.load() < 3000 && g_sc_w.load() && g_sc_h.load()) {
+    float vw = 0.f, vh = 0.f;
+    if (b->size >= offsetof(fm::UiBridge, get_viewport_size) + sizeof(void*) && b->get_viewport_size)
+        b->get_viewport_size(b->ctx, &vw, &vh);
+    if (vw >= 320.f && vh >= 200.f && vw < 16384.f && vh < 16384.f) {
+        sw = vw;
+        sh = vh;
+    } else if (GetTickCount64() - g_sc_ms.load() < 3000 && g_sc_w.load() && g_sc_h.load()) {
         sw = (float)g_sc_w.load();
         sh = (float)g_sc_h.load();
     }

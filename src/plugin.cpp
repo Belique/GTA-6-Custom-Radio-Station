@@ -193,6 +193,7 @@ struct Config {
     int   now_playing = 1;                           // "Now playing" card: 0 off, 1 after a skip, 2 every song
     float now_playing_seconds = 4.0f, now_playing_x = 0.0165f, now_playing_y = 0.695f;
     int  media_slider = 1;                            // which game volume slider is Media (radio)
+    bool spotify_auto_car = true, spotify_keep_pause = false, spotify_exit_y = true;
     bool play_outside = true;                         // keep playing from the car after getting out
     float outside_range = 35.0f;                      // metres until it fades out
     float outside_volume = 0.7f;                      // level just outside the car
@@ -438,6 +439,7 @@ const char kDefaultIni[] =
     "; does all of this (outside the car, speakers in the world, direction and muffling).\n"
     "; keep Custom playing from the car after you get out while the engine and radio stay on,\n"
     "; fading out with distance like the game's radio (range 5-100 metres; level just outside, 0-1)\n"
+    "spotify_auto_car=1\nspotify_keep_pause=0\nspotify_exit_y=1\n"
     "play_outside_car=1\n"
     "outside_range=35\n"
     "outside_volume=0.7\n"
@@ -782,6 +784,9 @@ Config parse_config(const std::string& text)
         else if (k == "NOW_PLAYING_X") c.now_playing_x = (float)atof(v.c_str());
         else if (k == "NOW_PLAYING_Y") c.now_playing_y = (float)atof(v.c_str());
         else if (k == "MEDIA_SLIDER") c.media_slider = atoi(v.c_str());
+        else if (k == "SPOTIFY_AUTO_CAR") c.spotify_auto_car = atoi(v.c_str()) != 0;
+        else if (k == "SPOTIFY_KEEP_PAUSE") c.spotify_keep_pause = atoi(v.c_str()) != 0;
+        else if (k == "SPOTIFY_EXIT_Y") c.spotify_exit_y = atoi(v.c_str()) != 0;
         else if (k == "PLAY_OUTSIDE_CAR") c.play_outside = atoi(v.c_str()) != 0;
         else if (k == "OUTSIDE_RANGE") c.outside_range = bounded_setting("outside_range", v, c.outside_range);
         else if (k == "OUTSIDE_VOLUME") c.outside_volume = (float)atof(v.c_str());
@@ -2380,9 +2385,9 @@ void VISE_CALL on_tick(void*, double dt)
     static VehicleMusic music;
     const bool car_music = g_cfg.wheel_mode && !g_cfg.game_sound && g_spotify_station >= 0;
     if (!same_car) {
-        music.enter(car_music && in_vehicle && g_engine.select_station(g_spotify_station));
+        music.enter(car_music && g_cfg.spotify_auto_car && in_vehicle && g_engine.select_station(g_spotify_station));
         if (music.active) {
-            g_user_paused = false;
+            if (!g_cfg.spotify_keep_pause) g_user_paused = false;
             g_restore_pending = false;
             g_np_radio_ms = 0;
             logf("auto-radio: Spotify selected on vehicle entry");
@@ -2406,7 +2411,8 @@ void VISE_CALL on_tick(void*, double dt)
             const bool on = inv.call<bool>(N::AUDIO::_GET_ENTITY_RADIO_IS_ON, veh);
             if ((int)on != g_radio_on_last) {
                 logf("custom-radio: car radio %s", on ? "on" : "off");
-                if (on && g_radio_on_last == 0) resume_after_pause("car radio on");
+                if (on && g_radio_on_last == 0 && !(car_music && g_cfg.spotify_keep_pause &&
+                    g_engine.station_index() == g_spotify_station)) resume_after_pause("car radio on");
                 if (on && g_radio_on_last == 0 && g_cfg.now_playing) g_np_radio_ms = GetTickCount64();
                 if (!on) g_np_radio_ms = 0;
                 g_radio_on_last = on;
@@ -2574,9 +2580,10 @@ void VISE_CALL on_tick(void*, double dt)
         return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
     };
     static ExitGesture exitY;
-    const bool virtualCar = car_music && g_cfg.play_outside;
-    if (!virtualCar) exitY = {};
-    const bool keepCar = virtualCar && exitY.update(GetTickCount64(),
+    const bool virtualCar = car_music && g_cfg.play_outside && g_engine.station_index() == g_spotify_station;
+    const bool allowExit = virtualCar && g_cfg.spotify_exit_y;
+    if (!allowExit) exitY = {};
+    const bool keepCar = allowExit && exitY.update(GetTickCount64(),
         focused && !g_game_paused && (g_pad_now & ~g_pad_prev & XINPUT_GAMEPAD_Y),
         in_vehicle, in_vehicle && !same_car, g_custom_live || (was_custom && (!in_vehicle || same_car)));
     if (g_cfg.wheel_mode && in_vehicle) {
@@ -3000,7 +3007,7 @@ void VISE_CALL on_tick(void*, double dt)
     static bool s_tuned_request = false;
     if (!g_custom_live) s_tuned_request = false;
     if (tuned || (music.active && !same_car)) s_tuned_request = true;
-    if (s_tuned_request && request_selected_player(true)) s_tuned_request = false;
+    if (s_tuned_request && !g_user_paused && request_selected_player(true)) s_tuned_request = false;
     // Custom tuned here and not paused means the player is wanted, however it got
     // tuned. State, not an edge: a dropped key press or a late station change cannot lose it.
     const bool wanted = g_custom_here && !g_user_paused && !restoring &&

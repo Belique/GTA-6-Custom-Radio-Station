@@ -87,6 +87,7 @@ Own-player settings apply only when the mod plays audio itself. When game audio 
 | `lyrics_font` | INI only | empty | Font face name. Empty uses Segoe UI for Latin text and Microsoft YaHei UI for other scripts. |
 | `lyrics_offset_ms` | INI only | `0` | Moves the line earlier (negative) or later (positive), in milliseconds, for players that report their position late. |
 | `lyrics_max_chars` | INI only | `90` | Longest lyric line in characters, with an ellipsis when cut; 0 = no limit. |
+| `cover_art` | Settings | `1` | Shows the cover picture of the song playing on Custom in the Now Playing card. Local songs: a `cover.jpg` / `folder.png` next to the song, or the cover in the file's own tags. Streaming apps: the picture the player shows in Windows' media controls. Needs VISE 0.6+ for the overlay; older hosts draw the card without a picture. |
 | `show_controls` | Settings | `1` | Shows animated keyboard, PlayStation or Xbox icons on the wheel and supported speaker screens. It does not hide Settings guidance. Lists only the active preset's device; with `controls_preset=auto` it switches to the device you used last. Held actions show their time, such as **(hold 4s)**. |
 | `vol_bar_height` | INI only | `0.085` | Height of the wheel volume indicator relative to screen height. |
 | `vol_bar_seconds` | INI only | `2` | After a volume change the bar stays on the open wheel for 0-10 seconds, then fades over half a second. Zero starts the fade immediately. |

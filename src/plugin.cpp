@@ -42,6 +42,7 @@
 #include "spotify.hpp"
 #include "level.hpp"
 #include "lyrics.hpp"
+#include "cover_art.hpp"
 #include "wheel_hold.hpp"
 
 #include <vise_game.hpp>
@@ -171,6 +172,7 @@ struct Config {
     int  lyrics_max_chars = 90;
     int  lyrics_offset_ms = 0;                        // positive delays the lyrics
     std::string lyrics_font;                          // font face; empty = Segoe UI / Microsoft YaHei UI
+    bool cover_art = true;                            // the song's cover picture on the "Now playing" card
     bool wheel_volume = true;                         // Y/B on the open radio wheel = volume
     bool show_controls = true;                        // controls box in the bottom-left while the wheel is open
     int button_names = 0;                             // 0 = from the controller in use, 1 = PlayStation, 2 = Xbox
@@ -404,6 +406,11 @@ const char kDefaultIni[] =
     ";lyrics_max_chars=90\n"
     ";lyrics_offset_ms=0\n"
     ";lyrics_font=\n"
+    ";\n"
+    "; cover_art: the playing song's cover picture on the \"Now playing\" card, when the song has one.\n"
+    "; Local songs: cover.jpg / folder.png next to the song, or the cover in the file's own tags.\n"
+    "; Streaming apps: the picture the player publishes to Windows' media controls. 0 = text only.\n"
+    "cover_art=1\n"
     ";\n"
     "; volume on the radio wheel: while the wheel is open, the configured buttons change the volume of the\n"
     "; station playing (Custom's own volume, or the game radio's). A vertical bar under the song\n"
@@ -825,6 +832,7 @@ Config parse_config(const std::string& text)
         else if (k == "LYRICS_MAX_CHARS") c.lyrics_max_chars = std::clamp(atoi(v.c_str()), 0, 200);
         else if (k == "LYRICS_OFFSET_MS") c.lyrics_offset_ms = std::clamp(atoi(v.c_str()), -10000, 10000);
         else if (k == "LYRICS_FONT") c.lyrics_font = trim(v);
+        else if (k == "COVER_ART") c.cover_art = atoi(v.c_str()) != 0;
     });
     // A preset replaces every binding, including ones the file leaves out or spells twice.
     if (preset) {
@@ -1613,6 +1621,7 @@ static uint64_t seek_sample(const WheelSession& session,bool car,bool menu_open,
 WheelSeek wheel_seek;
 fm::RadioEngine g_engine;
 fm::Lyrics g_lyrics;
+fm::CoverArt g_cover;
 // Repeat the song playing now (or stop repeating it): repeat_count more times, 0 = until stopped.
 // how: what asked for it, for the log ("held on the wheel", "shortcut").
 void toggle_repeat(const char* how)
@@ -2904,6 +2913,17 @@ void VISE_CALL on_tick(void*, double dt)
         o.np_hold_s = g_cfg.now_playing_seconds;
         o.np_x = g_cfg.now_playing_x;
         o.np_y = g_cfg.now_playing_y;
+        // Cover art: the song's picture for the "Now playing" card (a cover picture next to the file, the
+        // file's own cover art, or the streaming app's picture). Loaded once per song by the worker.
+        if (g_cfg.cover_art && g_custom_live && !np.title.empty()) {
+            std::wstring file = np.file;
+            std::string key;
+            if (!file.empty()) key = "f:" + narrow(file);
+            else key = "m:" + np.title + '\x1f' + np.artist + '\x1f' +
+                       (np.art ? std::to_string(reinterpret_cast<size_t>(np.art.get())) : "-");
+            const std::string what = np.artist.empty() ? np.title : np.artist + " - " + np.title;
+            o.np_cover = g_cover.tick(key, file, np.art, what);
+        }
         // A card can start later in this tick than the wheel sample.
         // Track the real session even with Show Controls disabled, including
         // the exit animation, so no radar is inserted under a fading legend.
@@ -3265,6 +3285,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     std::vector<int> yt_station;
     g_data_dir = dir;
     g_lyrics.start(&logf, dir);
+    g_cover.start(&logf);
     g_yt_txt_time = file_time(dir + L"\\youtube.txt");
     const auto startup_source_limit = library_slot_limit();
     for (auto& s : load_youtube(dir + L"\\youtube.txt")) {
@@ -3446,6 +3467,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     }
     fm::overlay_stop();
     g_lyrics.stop();
+    g_cover.stop();
     fm::yt_stop();
     fm::plex_stop();
     fm::custom_logo_stop();

@@ -21,14 +21,15 @@ For **GTA VI 1.0.2.1 on Windows** with a VISE-compatible runner. Using Frontier?
 
 ## Listening in the game
 
-- **Spotify in standalone wheel mode:** Spotify starts automatically when you enter a car. For the most reliable way to avoid hearing two stations at once, set **Radio to Off in the game's settings**.
+- **Cars:** Turn off the radio to silence Custom. To leave the engine and radio running when you get out, double-tap the exit button.
+- **Spotify in standalone wheel mode** (`game_sound=0`): turn on **Spotify on vehicle entry** to start Spotify automatically in every car. To avoid hearing two stations at once, set **Radio to Off in the game's settings**.
 - **Outside playback:** Enable `play_outside_car=1`. Tap Xbox **Y** once to exit normally, or double-tap **Y** within 550 ms as you exit to keep hearing Spotify near the car. The music fades with distance and stops at the configured range. This controls audio only.
 
 With Spotify enabled in standalone wheel mode, open **Playback & volume** to change these settings.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| Spotify on vehicle entry (`spotify_auto_car`) | On | Turn off to choose a station manually when entering the next car. |
+| Spotify on vehicle entry (`spotify_auto_car`) | Off | Turn on to select Spotify every time you enter a car. |
 | Remember pause between cars (`spotify_keep_pause`) | Off | Turn on to keep a manual pause across car changes during this session. |
 | Double-tap Y for outside music (`spotify_exit_y`) | On | Turn off to stop Spotify on exit even if you double-tap Y. |
 

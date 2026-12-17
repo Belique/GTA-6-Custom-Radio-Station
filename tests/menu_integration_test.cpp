@@ -167,10 +167,10 @@ int wmain(int argc, wchar_t **argv) {
         const auto ini = root / L"vehicle-options.ini";
         put(ini, "mode=wheel\n");
         const auto defaults = load_config(ini.wstring());
-        REQUIRE(defaults.spotify_auto_car && !defaults.spotify_keep_pause && defaults.spotify_exit_y);
-        put(ini, "spotify_auto_car=0\nspotify_keep_pause=1\nspotify_exit_y=0\n");
+        REQUIRE(!defaults.spotify_auto_car && !defaults.spotify_keep_pause && defaults.spotify_exit_y);
+        put(ini, "spotify_auto_car=1\nspotify_keep_pause=1\nspotify_exit_y=0\n");
         const auto changed = load_config(ini.wstring());
-        REQUIRE(!changed.spotify_auto_car && changed.spotify_keep_pause && !changed.spotify_exit_y);
+        REQUIRE(changed.spotify_auto_car && changed.spotify_keep_pause && !changed.spotify_exit_y);
         fs::remove(ini);
     }
     {

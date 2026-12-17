@@ -198,7 +198,7 @@ struct Config {
     int   now_playing = 1;                           // "Now playing" card: 0 off, 1 after a skip, 2 every song
     float now_playing_seconds = 4.0f, now_playing_x = 0.0165f, now_playing_y = 0.695f;
     int  media_slider = 1;                            // which game volume slider is Media (radio)
-    bool spotify_auto_car = true, spotify_keep_pause = false, spotify_exit_y = true;
+    bool spotify_auto_car = false, spotify_keep_pause = false, spotify_exit_y = true;
     bool play_outside = true;                         // keep playing from the car after getting out
     float outside_range = 35.0f;                      // metres until it fades out
     float outside_volume = 0.7f;                      // level just outside the car
@@ -312,6 +312,9 @@ const char kDefaultIni[] =
     "; [own player] 1 = remove the copied station's songs so only your music plays on Custom\n"
     "; (with game_sound=1 the songs stay: the game plays them and your music replaces them)\n"
     "silence_clone=1\n"
+    "; [game sound] 1 = Custom's hidden track is one long show (The Vault's, 83 minutes) instead of songs that\n"
+    "; change every few minutes, so your music rarely has to move to a new stream (0 = songs, as before)\n"
+    "long_show=1\n"
     "; 1 = give Custom its own name via a text hook (0 = safe mode, borrows a hidden station's name)\n"
     "custom_text=1\n"
     "; wheel mode: fallback icon. 0 = legacy icon, 1-22 = use a numbered wheel station\n"
@@ -451,7 +454,7 @@ const char kDefaultIni[] =
     "; does all of this (outside the car, speakers in the world, direction and muffling).\n"
     "; keep Custom playing from the car after you get out while the engine and radio stay on,\n"
     "; fading out with distance like the game's radio (range 5-100 metres; level just outside, 0-1)\n"
-    "spotify_auto_car=1\nspotify_keep_pause=0\nspotify_exit_y=1\n"
+    "spotify_auto_car=0\nspotify_keep_pause=0\nspotify_exit_y=1\n"
     "play_outside_car=1\n"
     "outside_range=35\n"
     "outside_volume=0.7\n"

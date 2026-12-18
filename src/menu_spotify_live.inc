@@ -1,4 +1,4 @@
-// Streaming sources that can be turned on and off live: Spotify (media 1), Apple Music (2), TIDAL (3).
+// Streaming sources that can be turned on and off live: Spotify (media 1), Apple Music (2), TIDAL (3), Metrolist (4).
 struct StreamingSource {
     const char *key;      // radio.ini key
     const char *label;    // shown to the player
@@ -10,6 +10,7 @@ static const StreamingSource kStreamingSources[] = {
     {"spotify", "Spotify", "spotify", L"Spotify", 1},
     {"apple_music", "Apple Music", "apple", L"Apple Music", 2},
     {"tidal", "TIDAL", "tidal", L"TIDAL", 3},
+    {"metrolist", "Metrolist", "metrolist", L"Metrolist", 4},
 };
 static const StreamingSource *streaming_source(const std::string &key) {
     for (const auto &s : kStreamingSources)
@@ -17,10 +18,10 @@ static const StreamingSource *streaming_source(const std::string &key) {
     return nullptr;
 }
 static int &streaming_station(int media) {
-    return media == 2 ? g_apple_station : media == 3 ? g_tidal_station : g_spotify_station;
+    return media == 2 ? g_apple_station : media == 3 ? g_tidal_station : media == 4 ? g_metrolist_station : g_spotify_station;
 }
 static bool streaming_enabled(int media) {
-    return media == 2 ? g_cfg.apple_music : media == 3 ? g_cfg.tidal : g_cfg.spotify;
+    return media == 2 ? g_cfg.apple_music : media == 3 ? g_cfg.tidal : media == 4 ? g_cfg.metrolist : g_cfg.spotify;
 }
 
 static std::string preflight_spotify_option(const std::string &key, const std::string &value) {
@@ -55,6 +56,10 @@ static void apply_spotify_option(const std::string &key) {
         fm::spotify_set_tidal_launch(g_cfg.tidal_launch);
         return;
     }
+    if (key=="metrolist_launch") {
+        fm::spotify_set_metrolist_launch(g_cfg.metrolist_launch);
+        return;
+    }
     const StreamingSource *src = streaming_source(key);
     if (!src) return;
     const bool enabled = streaming_enabled(src->media);
@@ -68,7 +73,7 @@ static void apply_spotify_option(const std::string &key) {
         g_has_local = g_engine.add_station({L"Local Music",""}) >= 0;
     if (station >= 0) source_ids[station] = src->id;
     g_engine.set_station_off(station, !enabled);
-    fm::spotify_set_available(g_cfg.spotify, g_cfg.apple_music, g_cfg.tidal);
+    fm::spotify_set_available(g_cfg.spotify, g_cfg.apple_music, g_cfg.tidal, g_cfg.metrolist);
     if (old != g_engine.station_index()) {
         remember_source();
         g_source_ms = GetTickCount64();

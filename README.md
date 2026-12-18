@@ -78,6 +78,17 @@ SoundCloud links work like YouTube links: add them the same way (**Sources → Y
 - SoundCloud Go+ tracks may only play a 30-second preview, and some tracks are blocked in some countries. Private links with a secret token aren't supported.
 - Check [SoundCloud's terms](https://soundcloud.com/terms-of-use) before using this feature.
 
+### Metrolist (this fork)
+
+[Metrolist](https://github.com/MetrolistGroup/Metrolist) 14 or newer for Windows, the YouTube Music client, is the first source on Custom.
+
+1. Install Metrolist and start it once, so Windows knows it. Play something in it.
+2. Start the game and select **Custom**. If another source plays, switch with **Page Down**, **X** or **Square**.
+
+Choose songs, playlists and shuffle in Metrolist. From the game you can play, pause, skip, seek and repeat. The song name and cover show on Custom. Metrolist's sound goes through the car or speaker with the game's effects while the app itself is turned down in Windows' volume mixer. Don't cast from Metrolist or use Device Connect at the same time: the music then plays on the other device. Lines about it in `radio.log` start with `media: Metrolist` or `metrolist:`.
+
+This fork's packaged `radio.ini` turns Spotify and TIDAL off. Turn them back on under **Sources**.
+
 ### Spotify
 
 Start a song in Spotify, then select **Spotify** as your source on Custom. You sign in through Spotify, not the mod. The mod uses Windows media controls.

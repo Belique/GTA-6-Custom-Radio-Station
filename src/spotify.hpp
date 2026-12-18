@@ -21,16 +21,17 @@ struct SpotifyConfig {
     std::string apple_player = "auto";   // Apple Music: auto | app | browser | window
     bool apple_launch = true;
     bool tidal_launch = true;            // start the TIDAL app if no player is open
+    bool metrolist_launch = true;        // start Metrolist if it is closed
 };
 
 struct SpotifyState {
-    bool desktop_app = false;      // the selected session belongs to a capturable desktop app (Spotify, Apple Music or TIDAL)
+    bool desktop_app = false;      // the selected session belongs to a capturable desktop app (Spotify, Apple Music, TIDAL or Metrolist)
     bool found = false;            // a player session is open
     bool playing = false;
     std::string title, artist;
     double pos_s = 0, len_s = 0;
     unsigned song_id = 0;          // changes with every new song
-    int target = 0;                // which app this state belongs to (1 Spotify, 2 Apple Music, 3 TIDAL)
+    int target = 0;                // which app this state belongs to (1 Spotify, 2 Apple Music, 3 TIDAL, 4 Metrolist)
     bool repeat = false;           // the player repeats the song playing for Custom (issue #57)
     std::shared_ptr<const std::vector<uint8_t>> art;   // the song's cover picture from Windows' media controls, if any
 };
@@ -38,18 +39,19 @@ struct SpotifyState {
 void spotify_start(LogFn log, const SpotifyConfig& cfg);
 void spotify_stop();
 void spotify_window_closed(); // ask the controller or helper to release its mixer leases
-void spotify_set_available(bool spotify, bool apple, bool tidal);
-// Is the streaming app installed on this PC? (1 = Spotify, 3 = TIDAL.) The menu and startup use
+void spotify_set_available(bool spotify, bool apple, bool tidal, bool metrolist);
+// Is the streaming app installed on this PC? (1 = Spotify, 3 = TIDAL, 4 = Metrolist.) The menu and startup use
 // this to hide a source that can never play. Tests swap in a stub with set_app_installed_probe.
 bool streaming_app_installed(int target);
 void set_app_installed_probe(bool (*probe)(int target)); // nullptr restores the real check
 void spotify_set_preferences(const std::string& player, bool launch);
 void spotify_set_tidal_launch(bool launch);  // live TIDAL "open if closed" edit (applies to the next activation)
+void spotify_set_metrolist_launch(bool launch);  // the same for Metrolist
 void spotify_set_apple_preferences(const std::string& player, bool launch);
 
 // Called by the engine while a music source is Custom's source.
 // Which app is Custom's source: 0 = none (the last one is paused, volume restored), 1 = Spotify,
-// 2 = Apple Music (app or music.apple.com), 3 = TIDAL (app or listen.tidal.com).
+// 2 = Apple Music (app or music.apple.com), 3 = TIDAL (app or listen.tidal.com), 4 = Metrolist (desktop app).
 void spotify_set_active(int target);
 void spotify_set_playing(bool playing);   // pause / resume with the game, radio, car
 void spotify_next();

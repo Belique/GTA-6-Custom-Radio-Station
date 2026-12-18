@@ -64,6 +64,7 @@ constexpr Placement settings_order[]={
     {"youtube_preload",advanced_tab,"YouTube","Preload"},
     {"youtube_preload_songs",advanced_tab,"YouTube","Preload songs"},
     {"youtube_preload_mb",advanced_tab,"YouTube","Preload size (MiB)"},
+    {"metrolist_launch",advanced_tab,"Metrolist","Open Metrolist if closed"},
     {"spotify_player",advanced_tab,"Spotify","Player"},
     {"spotify_launch",advanced_tab,"Spotify","Open Spotify if closed"},
     {"spotify_boost",advanced_tab,"Spotify","Spotify boost"},

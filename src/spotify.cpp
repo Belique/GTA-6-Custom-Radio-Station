@@ -53,7 +53,7 @@ enum : LONG { kCmdNext = 1, kCmdPrev = 2, kCmdShuffleOn = 3, kCmdShuffleOff = 4,
               kCmdRepeatOn = 100 };   // kCmdRepeatOn + n: repeat the song n more times (0 = until stopped)
 std::deque<LONG> g_cmds;
 std::atomic<bool> g_want_play{false};
-const char* const kName[4] = {"", "Spotify", "Apple Music", "TIDAL"};
+const char* const kName[5] = {"", "Spotify", "Apple Music", "TIDAL", "Metrolist"};
 std::atomic<float> g_volume{1.0f};
 std::atomic<int> g_seek_ms{0};
 
@@ -81,8 +81,11 @@ bool is_spotify_app(const std::wstring& aumid)
     return a.find(L"spotify") != std::wstring::npos || a.find(L"spotifast") != std::wstring::npos;
 }
 bool is_tidal_app(const std::wstring& aumid) { return lower(aumid).find(L"tidal") != std::wstring::npos; }   // com.squirrel.TIDAL.TIDAL
+// Metrolist, the YouTube Music client: "Metrolist.Desktop" (its installer and portable version), Metrolist.exe otherwise.
+bool is_metrolist_app(const std::wstring& aumid) { return lower(aumid).find(L"metrolist") != std::wstring::npos; }
 bool is_app(int target, const std::wstring& aumid)
 {
+    if (target == 4) return is_metrolist_app(aumid);
     return target == 1 ? is_spotify_app(aumid) : target == 3 ? is_tidal_app(aumid) : apple_is_app(aumid);
 }
 
@@ -103,6 +106,7 @@ std::vector<std::wstring> mixer_names(const std::wstring& aumid)
     const std::wstring a = lower(aumid);
     if (is_spotify_app(a)) return {L"spotify.exe", L"spotifast.exe"};
     if (is_tidal_app(a)) return {L"tidalplayer.exe", L"tidal.exe"};   // TIDAL renders its audio in TIDALPlayer.exe
+    if (is_metrolist_app(a)) return {L"metrolist.exe"};
     if (apple_is_app(a)) return apple_mixer_names();
     if (a.find(L"msedge") != std::wstring::npos) return {L"msedge.exe"};
     if (a.find(L"firefox") != std::wstring::npos || a.find(L"308046b0af4a39cb") != std::wstring::npos) return {L"firefox.exe"};
@@ -243,7 +247,7 @@ std::shared_ptr<const std::vector<uint8_t>> read_thumbnail(GlobalSystemMediaTran
 GlobalSystemMediaTransportControlsSession pick(GlobalSystemMediaTransportControlsSessionManager const& mgr, int target, std::string_view player)
 {
     GlobalSystemMediaTransportControlsSession app{nullptr}, browser{nullptr}, any_browser{nullptr};
-    if (target < 1 || target > 3) return app;
+    if (target < 1 || target > 4) return app;
     for (auto const& s : mgr.GetSessions()) {
         const std::wstring id{s.SourceAppUserModelId()};
         if (!app && is_app(target, id)) app = s;
@@ -252,7 +256,7 @@ GlobalSystemMediaTransportControlsSession pick(GlobalSystemMediaTransportControl
             if (!browser && has_album(s)) browser = s;
         }
     }
-    if (player == "app") return app;
+    if (player == "app" || target == 4) return app;   // Metrolist has no web player
     if (player == "browser") return any_browser;
     return app ? app : browser;
 }
@@ -261,6 +265,7 @@ void launch_app(int target)
 {
     if (target == 1) ShellExecuteW(nullptr, L"open", L"spotify:", nullptr, nullptr, SW_SHOWMINNOACTIVE);
     else if (target == 3) ShellExecuteW(nullptr, L"open", L"tidal:", nullptr, nullptr, SW_SHOWMINNOACTIVE);   // protocol registered by the TIDAL desktop app
+    else if (target == 4) ShellExecuteW(nullptr, L"open", L"metrolist:", nullptr, nullptr, SW_SHOWMINNOACTIVE);   // protocol registered by Metrolist itself
     else apple_launch_app();
 }
 
@@ -394,7 +399,7 @@ void run()
     if (!mgr) {
         // The game runner blocks them here: run the controller in a small helper process instead.
         if (!g_in_helper && start_helper()) return;
-        L("media: Windows media controls aren't available, so Spotify / Apple Music can't be controlled");
+        L("media: Windows media controls aren't available, so Spotify / Apple Music / Metrolist can't be controlled");
         return;
     }
     std::wstring last_key, last_aumid;
@@ -416,6 +421,10 @@ void run()
     bool you_paused = false;      // you paused the player in its app while Custom played it
     ULONGLONG our_pause_at = 0;   // when Custom last paused the player (its status lags behind)
     bool seen_playing = false;    // playing at the last look
+    // Metrolist opens its media session before its last song is loaded, and a play request in between is lost.
+    bool heard = false;           // played since it became the source
+    int nudges = 0;               // play requests repeated so far
+    ULONGLONG nudge_at = 0;
     bool unmute_next = false;     // unmute it with the next volume change
     ULONGLONG next_poll = 0;
     AppleWindowController apple;
@@ -623,6 +632,9 @@ void run()
                     // Just became the source. At game start (not heard yet) whatever plays is left alone.
                     last_play = want;
                     you_paused = false;
+                    heard = false;
+                    nudges = 0;
+                    nudge_at = GetTickCount64() + 2000;
                     if (want && !is_playing) s.TryPlayAsync().get();
                 } else if (want != last_play) {
                     last_play = want;
@@ -639,8 +651,15 @@ void run()
                     // Paused in its app while Custom plays it (not Custom's own pause catching up).
                     you_paused = true;   // you paused it in the app while Custom played it
                 }
-                if (is_playing) you_paused = false;
+                if (is_playing) { you_paused = false; heard = true; }
                 seen_playing = is_playing;
+                if (target == 4 && want && !heard && !you_paused && nudges < 8 && GetTickCount64() >= nudge_at &&
+                    pb_now.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused) {
+                    // Paused = a song is loaded (nothing loaded reads as stopped).
+                    ++nudges;
+                    nudge_at = GetTickCount64() + 2500;
+                    s.TryPlayAsync().get();
+                }
                 // Scrubbing.
                 if (const int ms = g_seek_ms.exchange(0)) {
                     const auto tl = s.GetTimelineProperties();
@@ -711,7 +730,7 @@ void run()
                 // The capturable desktop players: Spotify.exe, Apple Music, and TIDAL (its audio
                 // renders in the child TIDALPlayer.exe, inside the captured process tree).
                 g_state.desktop_app = (target == 1 && is_spotify_app(aumid)) || (target == 2 && apple_is_app(aumid)) ||
-                                      (target == 3 && is_tidal_app(aumid));
+                                      (target == 3 && is_tidal_app(aumid)) || (target == 4 && is_metrolist_app(aumid));
                 g_state.playing = playing;
                 g_state.title = narrow(title);
                 g_state.artist = narrow(artist);
@@ -866,12 +885,12 @@ void helper_log(const char* fmt, ...)
 
 } // namespace
 
-void spotify_set_available(bool spotify, bool apple, bool tidal)
+void spotify_set_available(bool spotify, bool apple, bool tidal, bool metrolist)
 {
     {
         std::lock_guard<std::mutex> lk(g_service_mu);
-        g_available = spotify || apple || tidal;
-        g_capture = spotify || apple || tidal;   // all three are captured through the game (process loopback)
+        g_available = spotify || apple || tidal || metrolist;
+        g_capture = spotify || apple || tidal || metrolist;   // all of them are captured through the game (process loopback)
     }
     g_service_cv.notify_one();
 }
@@ -925,12 +944,15 @@ bool streaming_app_installed(int target)
     if (target == 3)
         return protocol_registered(L"tidal") || file_installed(L"LOCALAPPDATA", L"TIDAL\\TIDAL.exe") ||
                store_package_installed(L"WiMPMusic.27241E05630EA");
+    if (target == 4) return protocol_registered(L"metrolist");   // written each time Metrolist starts, portable version included
     return false;
 }
 
 void set_app_installed_probe(bool (*probe)(int)) { g_app_installed_probe = probe; }
 
 void spotify_set_tidal_launch(bool launch) { g_selection.tidal_preferences("auto", launch); }
+
+void spotify_set_metrolist_launch(bool launch) { g_selection.metrolist_preferences("app", launch); }
 
 void spotify_set_preferences(const std::string& player, bool launch) { g_selection.preferences(player, launch); }
 
@@ -946,6 +968,7 @@ void spotify_start(LogFn log, const SpotifyConfig& cfg)
     g_selection.preferences(cfg.player, cfg.launch);
     g_selection.apple_preferences(cfg.apple_player, cfg.apple_launch);
     g_selection.tidal_preferences("auto", cfg.tidal_launch);   // TIDAL: app only (no player choice)
+    g_selection.metrolist_preferences("app", cfg.metrolist_launch);   // Metrolist: app only
     g_stopping = false;
     // Serialize potentially slow OS startup/teardown away from the tick, including rapid
     // off/on edits. Apple can retain its controller while only Spotify capture stops.

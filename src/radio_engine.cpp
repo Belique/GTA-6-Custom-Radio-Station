@@ -1105,14 +1105,14 @@ void RadioEngine::worker()
             const float v = volume_gain(volume_.load());
             // Through the game: the desktop player's sound is recorded and fed to Custom like local music,
             // and the app itself is turned down so it isn't heard directly. If recording doesn't work, it
-            // plays directly. Both capturable apps are desktop apps (Spotify, TIDAL).
+            // plays directly. Only desktop apps can be recorded.
             const SpotifyState sp = spotify_state();
-            const bool feed = play && game_feed_.load() && (media == 1 || media == 2 || media == 3) && sp.target == media &&
+            const bool feed = play && game_feed_.load() && media >= 1 && media <= 4 && sp.target == media &&
                               sp.found && sp.desktop_app;
             spotcap_set(feed, v, media);
             game_feed_set_live(feed && !spotcap_failed(media));
             spotify_set_volume(feed && !spotcap_failed(media) ? kSpotifyQuietVolume : std::min(1.0f, v * gain_.load()));
-            const char* app = media == 2 ? "Apple Music" : media == 3 ? "TIDAL" : "Spotify";
+            const char* app = media == 2 ? "Apple Music" : media == 3 ? "TIDAL" : media == 4 ? "Metrolist" : "Spotify";
             if (sp.target != media) {
                 // The controller hasn't switched over yet: don't show the last app's song.
                 np_len_ = 0; np_pos_ = 0; seek_ms_ = 0;

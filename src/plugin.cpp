@@ -220,7 +220,9 @@ struct Config {
     bool apple_music_launch = true;
     bool tidal = true;                                // "TIDAL" source on Custom
     bool tidal_launch = true;                         // start the TIDAL app when its source is selected
-    bool hide_uninstalled = true;                     // a source whose app is missing stays hidden (Spotify, TIDAL)
+    bool metrolist = true;                            // "Metrolist" source on Custom
+    bool metrolist_launch = true;                     // start Metrolist when its source is selected
+    bool hide_uninstalled = true;                     // a source whose app is missing stays hidden (Spotify, TIDAL, Metrolist)
     float spotify_boost = 0.0f;                       // dB on top of Spotify's automatic level
     float apple_music_boost = 0.0f;                   // dB on top of Apple Music's automatic level
     float music_boost = 6.0f;                         // dB on Custom heard through the game (game_sound=1)
@@ -507,6 +509,13 @@ const char kDefaultIni[] =
     "key_next_source=PGDN\n"
     "key_prev_source=PGUP\n"
     ";\n"
+    "; Metrolist: a \"Metrolist\" source that steers the Metrolist app (YouTube Music client, metrolist.cc) through\n"
+    "; Windows' media controls: play / pause, next, previous, scrubbing, song info and cover. Choose the music in Metrolist.\n"
+    "; Its audio plays through the game (recorded from the app). It is the first source on Custom.\n"
+    "metrolist=1\n"
+    "; 1 = start Metrolist when you pick its source and it is closed\n"
+    "metrolist_launch=1\n"
+    ";\n"
     "; Spotify: a \"Spotify\" music source on Custom that steers the Spotify app or the web player\n"
     "; (play / pause, next, previous, scrubbing, song info, volume) through Windows' media controls.\n"
     "; No login or Premium needed. spotify_player: auto (app first, else a browser), app, or browser\n"
@@ -532,7 +541,7 @@ const char kDefaultIni[] =
     "tidal_launch=1\n"
     ";\n"
     "; hide_uninstalled: 1 = a streaming source only appears when its app is installed on this PC\n"
-    "; (Spotify and TIDAL are checked; Apple Music is not). 0 = show every source you enabled.\n"
+    "; (Spotify, TIDAL and Metrolist are checked; Apple Music is not). 0 = show every source you enabled.\n"
     "hide_uninstalled=1\n"
     ";\n"
     "; With the Spotify app and game_sound=1, Spotify is heard through the game like your music (the app\n"
@@ -769,6 +778,8 @@ Config parse_config(const std::string& text)
         else if (k == "APPLE_MUSIC_LAUNCH") c.apple_music_launch = atoi(v.c_str()) != 0;
         else if (k == "TIDAL") c.tidal = atoi(v.c_str()) != 0;
         else if (k == "TIDAL_LAUNCH") c.tidal_launch = atoi(v.c_str()) != 0;
+        else if (k == "METROLIST") c.metrolist = atoi(v.c_str()) != 0;
+        else if (k == "METROLIST_LAUNCH") c.metrolist_launch = atoi(v.c_str()) != 0;
         else if (k == "HIDE_UNINSTALLED") c.hide_uninstalled = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_DOWNLOAD") c.yt_auto_download = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_UPDATE") c.yt_auto_update = atoi(v.c_str()) != 0;
@@ -2010,9 +2021,10 @@ int g_yt_reading = 0;                  // links being read
 static int g_spotify_station = -1; // tick-owned, retained when hidden; never identify by display name
 static int g_apple_station = -1;   // tick-owned, retained when hidden; never identify by display name
 static int g_tidal_station = -1;   // same for the TIDAL source
-// Library sources cannot occupy the dedicated Spotify / Apple Music / TIDAL slots or the Local Music fallback.
+static int g_metrolist_station = -1;   // same for the Metrolist source
+// Library sources cannot occupy the dedicated Spotify / Apple Music / TIDAL / Metrolist slots or the Local Music fallback.
 static size_t library_slot_limit() {
-    return fm::RadioEngine::kMaxStations-(g_spotify_station<0 ? 1 : 0)-(g_apple_station<0 ? 1 : 0)-(g_tidal_station<0 ? 1 : 0)-(g_has_local ? 0 : 1);
+    return fm::RadioEngine::kMaxStations-(g_spotify_station<0 ? 1 : 0)-(g_apple_station<0 ? 1 : 0)-(g_tidal_station<0 ? 1 : 0)-(g_metrolist_station<0 ? 1 : 0)-(g_has_local ? 0 : 1);
 }
 bool can_add_nonlocal_source()
 {
@@ -3352,6 +3364,17 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     std::vector<std::wstring> files;
     scan_music(dir + L"\\music", files);
     std::vector<fm::Station> stations;
+    // Metrolist goes first: it is the source a new setup starts on.
+    const bool metrolist_on = g_cfg.metrolist && (!g_cfg.hide_uninstalled || fm::streaming_app_installed(4));
+    if (g_cfg.metrolist && !metrolist_on) logf("custom-radio: Metrolist is not installed (or was never started); its source stays hidden");
+    g_metrolist_station = -1;
+    if (metrolist_on) {
+        g_metrolist_station = (int)stations.size();
+        fm::Station ml;
+        ml.name = L"Metrolist";
+        ml.media = 4;
+        stations.push_back(std::move(ml));
+    }
     if (!files.empty()) stations.push_back({L"Local Music", ""});
     g_has_local = !files.empty();
     // hide_uninstalled: a streaming source only appears when its app is installed (Spotify and
@@ -3487,7 +3510,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     source_ids.fill({});
     for(size_t i=0;i<stations.size();++i){
         const auto& s=stations[i];
-        if(s.media)source_ids[i]=s.media==1?"spotify":s.media==2?"apple":"tidal";
+        if(s.media)source_ids[i]=s.media==1?"spotify":s.media==2?"apple":s.media==3?"tidal":"metrolist";
         else if(s.url.empty())source_ids[i]="local";
         else if(s.url.starts_with("plex:")){
             const auto name=s.url.substr(5);
@@ -3525,7 +3548,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         sc.apple_player = g_cfg.apple_music_player;
         sc.apple_launch = g_cfg.apple_music_launch;
         sc.tidal_launch = g_cfg.tidal_launch;
-        fm::spotify_set_available(spotify_on, g_cfg.apple_music, tidal_on);
+        sc.metrolist_launch = g_cfg.metrolist_launch;
+        fm::spotify_set_available(spotify_on, g_cfg.apple_music, tidal_on, metrolist_on);
         fm::spotify_start(&logf, sc);
         fm::spotcap_set_boost_db(g_cfg.spotify_boost);
         fm::spotcap_set_apple_boost_db(g_cfg.apple_music_boost);

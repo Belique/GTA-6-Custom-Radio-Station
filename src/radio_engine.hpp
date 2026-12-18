@@ -25,7 +25,7 @@ struct Station {
     std::wstring name;   // shown in the log
     std::string  url;    // empty = local music station
     bool youtube = false;   // url is a YouTube / YouTube Music link (songs come from set_tracks)
-    int  media = 0;         // 1 = Spotify, 2 = Apple Music, 3 = TIDAL: an app / web player steered through Windows' media controls
+    int  media = 0;         // 1 = Spotify, 2 = Apple Music, 3 = TIDAL, 4 = Metrolist: an app / web player steered through Windows' media controls
 };
 
 struct NowPlaying {
@@ -85,12 +85,12 @@ public:
 
     int          volume() const { return volume_.load(); }
     int          station_index() const { return station_.load(); }
-    bool         media_source(int i) const { return is_spotify(i); }   // Spotify, Apple Music or TIDAL
+    bool         media_source(int i) const { return is_spotify(i); }   // Spotify, Apple Music, TIDAL or Metrolist
     size_t       station_count() const { return (size_t)count(); }
     // Adds a music source while running (any thread; e.g. a YouTube link added in game). Returns its
     // index, or -1 when the list is full (kMaxStations).
     int          add_station(Station s);
-    static constexpr int kMaxLibraryStations=64, kMaxStations=kMaxLibraryStations+3; // Spotify, Apple Music and TIDAL each have a slot
+    static constexpr int kMaxLibraryStations=64, kMaxStations=kMaxLibraryStations+4; // Spotify, Apple Music, TIDAL and Metrolist each have a slot
     std::wstring station_name(int i) const;
     // Takes a source off Custom (or puts it back), e.g. a link removed from youtube.txt while the game
     // runs. Its place stays (indices don't move); switching sources skips it. Taking off the source that

@@ -95,6 +95,8 @@
 {"pad_prev_source","Controller: prev source","Controls","","pad","",0,0,false,Tier::regular,"Switch to the previous music source on Custom Radio.","Requires at least two music sources."},
 {"key_next_source","Keyboard: next source","Controls","PGDN","key","",0,0,false,Tier::regular,"Switch to the next music source on Custom Radio.","Requires at least two music sources."},
 {"key_prev_source","Keyboard: prev source","Controls","PGUP","key","",0,0,false,Tier::regular,"Switch to the previous music source on Custom Radio.","Requires at least two music sources."},
+{"metrolist","Metrolist","Music sources","1","bool","",0,0,false,Tier::regular,"Add Metrolist (YouTube Music) to your music sources.","Choose the music in the Metrolist app. If Metrolist is selected, turning it off switches to another source."},
+{"metrolist_launch","Open Metrolist if closed","Music sources","1","bool","",0,0,false,Tier::advanced,"Open the Metrolist app if it is closed when you select its source.","Applies next time you select Metrolist."},
 {"spotify","Spotify","Music sources","1","bool","",0,0,false,Tier::regular,"Add Spotify to your music sources.","If Spotify is selected, turning it off switches to another source."},
 {"spotify_player","Spotify player","Music sources","auto","choice","auto|app|browser",0,0,false,Tier::advanced,"Automatic tries the desktop app first, then an open web player.","Desktop app: Supports directional sound and muffling.\nWeb player: Plays directly through your browser, without game effects.\n\nApplies next time you select Spotify."},
 {"spotify_launch","Open Spotify if closed","Music sources","1","bool","",0,0,false,Tier::advanced,"Open the desktop app if it is closed when you select Spotify.","This never opens a browser."},
@@ -105,7 +107,7 @@
 {"apple_music_boost","Apple Music boost (dB)","Music sources","0","float","",-12,18,false,Tier::advanced,"Adjust Apple Music volume after automatic leveling.","Only affects the desktop app when its audio plays through the game."},
 {"tidal","TIDAL","Music sources","1","bool","",0,0,false,Tier::regular,"Add TIDAL to your music sources.","If TIDAL is selected, turning it off switches to another source."},
 {"tidal_launch","Open TIDAL if closed","Music sources","1","bool","",0,0,false,Tier::advanced,"Open the TIDAL app when its source is selected and no player is open.","This never opens a browser."},
-{"hide_uninstalled","Hide uninstalled players","Music sources","1","bool","",0,0,false,Tier::regular,"Only offer Spotify or TIDAL when its app is installed.","A source whose app is missing stays hidden, so Custom never offers a player that can't start. Apple Music is not checked."},
+{"hide_uninstalled","Hide uninstalled players","Music sources","1","bool","",0,0,false,Tier::regular,"Only offer Metrolist, Spotify or TIDAL when its app is installed.","A source whose app is missing stays hidden, so Custom never offers a player that can't start. Apple Music is not checked."},
 {"speaker_bar_x","Speaker bar x","Wheel & appearance","0.4350","float","",0,1,false,Tier::ini,"Horizontal position of the progress bar on speaker screens."},
 {"speaker_bar_y","Speaker bar y","Wheel & appearance","0.2800","float","",0,1,false,Tier::ini,"Vertical position of the progress bar on speaker screens."},
 {"media_slider","Game media volume channel","Playback & volume","1","int","",-1,5,true,Tier::ini,"Internal mixer channel for the Media slider. Minus one disables the hook."}

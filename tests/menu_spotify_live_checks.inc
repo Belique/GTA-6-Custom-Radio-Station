@@ -47,7 +47,7 @@ static int check_spotify_live(const fs::path &root) {
     std::vector<fm::Station> crowded(fm::RadioEngine::kMaxLibraryStations,{L"Library","plex:x",true});
     crowded[0]={L"Local Music",""};
     g_engine.start(&logf,std::move(crowded),{},false,35,0);
-    g_has_local=true; g_spotify_station=-1; g_apple_station=-1; g_tidal_station=-1;
+    g_has_local=true; g_spotify_station=-1; g_apple_station=-1; g_tidal_station=-1; g_metrolist_station=-1;
     REQUIRE(!can_add_nonlocal_source());
     REQUIRE(save("spotify","0","1").empty() && g_cfg.spotify);
     REQUIRE(g_spotify_station==fm::RadioEngine::kMaxLibraryStations && !can_add_nonlocal_source());
@@ -60,6 +60,15 @@ static int check_spotify_live(const fs::path &root) {
     g_tidal_station=-1; // the crowded engine replaced the earlier one
     // TIDAL has a slot of its own too, so a full library still leaves room for it.
     REQUIRE(save("tidal","0","1").empty() && g_cfg.tidal && g_tidal_station==fm::RadioEngine::kMaxLibraryStations+2);
+    // So does Metrolist; its launch switch applies without touching the slot.
+    REQUIRE(save("metrolist","1","0").empty() && !g_cfg.metrolist && g_metrolist_station<0);
+    REQUIRE(save("metrolist","0","1").empty() && g_cfg.metrolist && g_metrolist_station==fm::RadioEngine::kMaxLibraryStations+3);
+    REQUIRE(g_engine.station_name(g_metrolist_station)==L"Metrolist" && source_ids[g_metrolist_station]=="metrolist");
+    REQUIRE(save("metrolist_launch","1","0").empty() && !g_cfg.metrolist_launch);
+    REQUIRE(save("metrolist","1","0").empty() && g_engine.station_off(g_metrolist_station));
+    fm::set_app_installed_probe(apps_missing);
+    REQUIRE(save("metrolist","0","1")=="Metrolist is not installed, so its source stays hidden." && !g_cfg.metrolist);
+    fm::set_app_installed_probe(apps_installed);
     fm::SpotifySelection selection;
     selection.preferences("app",false);
     auto a=selection.select(1);
@@ -72,6 +81,11 @@ static int check_spotify_live(const fs::path &root) {
     selection.apple_preferences("window",false);
     auto c=selection.select(2);
     REQUIRE(fm::SpotifySelection::target(c)==2 && fm::SpotifySelection::player(c)=="window" && !fm::SpotifySelection::launch(c));
-    std::cout << "PASS: Spotify, Apple Music and TIDAL toggles, stable slots, fallback, capacity, installed-app gating, and next-selection preferences (offline).\n";
+    selection.metrolist_preferences("app",true);
+    auto d=selection.select(4);
+    REQUIRE(d!=c && fm::SpotifySelection::target(d)==4 && fm::SpotifySelection::player(d)=="app" && fm::SpotifySelection::launch(d));
+    REQUIRE((d & 3u)==0 && fm::SpotifySelection::should_launch(d,true,false));   // "no player" to the Linux bridge
+    REQUIRE(fm::SpotifySelection::target(selection.select(3))==3 && fm::SpotifySelection::target(selection.select(0))==0);
+    std::cout << "PASS: Spotify, Apple Music, TIDAL and Metrolist toggles, stable slots, fallback, capacity, installed-app gating, and next-selection preferences (offline).\n";
     return 0;
 }

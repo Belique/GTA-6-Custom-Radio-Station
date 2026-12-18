@@ -34,17 +34,17 @@ LogFn g_log = nullptr;
 constexpr double kTargetRms = 0.16;   // a normal music level (about -16 dB)
 std::atomic<bool> g_run{false}, g_on{false};
 std::atomic<int> g_target{1};
-std::atomic<bool> g_ok[4]{{false}, {false}, {false}, {false}};
-std::atomic<bool> g_failed[4]{{false}, {false}, {false}, {false}};
+std::atomic<bool> g_ok[5]{{false}, {false}, {false}, {false}, {false}};
+std::atomic<bool> g_failed[5]{{false}, {false}, {false}, {false}, {false}};
 std::atomic<float> g_gain{1.0f};
 std::atomic<float> g_boost{1.0f};         // Spotify extra loudness on top of automatic level (1 = none)
 std::atomic<float> g_apple_boost{1.0f};   // Apple Music extra loudness on top of automatic level (1 = none)
 std::thread g_thread;
 
-// 1 = Spotify, 2 = Apple Music, 3 = TIDAL.
-int clamp_target(int t) { return t == 2 || t == 3 ? t : 1; }
-const char* target_tag(int t) { return t == 2 ? "apple" : t == 3 ? "tidal" : "spotify"; }
-const char* target_name(int t) { return t == 2 ? "Apple Music" : t == 3 ? "TIDAL" : "Spotify"; }
+// 1 = Spotify, 2 = Apple Music, 3 = TIDAL, 4 = Metrolist.
+int clamp_target(int t) { return t >= 2 && t <= 4 ? t : 1; }
+const char* target_tag(int t) { return t == 2 ? "apple" : t == 3 ? "tidal" : t == 4 ? "metrolist" : "spotify"; }
+const char* target_name(int t) { return t == 2 ? "Apple Music" : t == 3 ? "TIDAL" : t == 4 ? "Metrolist" : "Spotify"; }
 
 bool is_target_exe(int target, const wchar_t* exe)
 {
@@ -52,6 +52,7 @@ bool is_target_exe(int target, const wchar_t* exe)
     if (target == 2) return apple_is_capture_exe(exe);
     // TIDAL.exe is the app; its sound plays in the child TIDALPlayer.exe (inside the same tree).
     if (target == 3) return !_wcsicmp(exe, L"TIDAL.exe") || !_wcsicmp(exe, L"TIDALPlayer.exe");
+    if (target == 4) return !_wcsicmp(exe, L"Metrolist.exe");   // plays in itself
     return !_wcsicmp(exe, L"Spotify.exe") || !_wcsicmp(exe, L"spotifast.exe");   // Spotifast plays in itself (#65)
 }
 
@@ -291,7 +292,7 @@ void run()
     int cur_target = 0;
     ULONGLONG retry_at = 0, vol_at = 0;
     float vol = -1.f;
-    bool told_fail[4]{}, told_ok[4]{}, told_lost = false, told_loud = false;
+    bool told_fail[5]{}, told_ok[5]{}, told_lost = false, told_loud = false;
     ULONGLONG lost_since = 0, loud_since = 0;
     std::vector<int16_t> pcm;
     double lvl_ms = -1.0;   // recent loudness (mean square), -1 = not measured yet
@@ -423,7 +424,7 @@ void run()
                     const double want = std::clamp(kTargetRms / std::sqrt(lvl_ms), 0.5, 16.0);
                     agc += (want - agc) * std::min(1.0, frames / (48000.0 * 1.5));
                 }
-                const float boost = target == 2 ? g_apple_boost.load() : g_boost.load();
+                const float boost = target == 2 ? g_apple_boost.load() : target == 4 ? 1.0f : g_boost.load();
                 const float k = (float)agc * boost / vol;
                 for (size_t i = 0; i < pcm.size(); ++i) {
                     // Soft limiter: unchanged up to 0.8, then eased towards full scale (no harsh clipping).
